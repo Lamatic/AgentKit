@@ -37,12 +37,18 @@ function listFiles(dir, base = dir) {
 // resources it can read, and the kit's file list for the missing-file check.
 export function kitEnvelope(kitDir, flowFile) {
   const files = listFiles(kitDir);
+  const flow = fs.readFileSync(path.join(kitDir, "flows", flowFile), "utf8");
+  // Only the resources this flow references: in multi-flow kits, other flows' prompts point at
+  // other flows' steps.
+  const referenced = new Set(
+    (flow.match(/@(prompts|scripts|model-configs|triggers|memory|tools)\/[^\s"'`),\]]+/g) || []).map((r) => r.slice(1)),
+  );
   const resources = {};
   for (const rel of files) {
-    if (!RESOURCE_DIRS.includes(rel.split("/")[0]) || rel.startsWith("constitutions/")) continue;
+    if (!RESOURCE_DIRS.includes(rel.split("/")[0]) || !referenced.has(rel)) continue;
     resources["@" + rel] = fs.readFileSync(path.join(kitDir, rel), "utf8");
   }
-  return { flow: fs.readFileSync(path.join(kitDir, "flows", flowFile), "utf8"), resources, files };
+  return { flow, resources, files };
 }
 
 export function kitFlows(kitDir) {

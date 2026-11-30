@@ -23,7 +23,9 @@ test("broken fixture: findings carry evidence and the fix", () => {
   const ref = r.findings.find((f) => f.rule === "FD-REF-1" && f.where.includes("outputMapping"));
   assert.match(ref.found, /workflow\.codeNode_1\.output\.word_count/);
   assert.match(ref.fix, /\{\{codeNode_1\.output\.word_count\}\}/);
-  assert.match(r.findings.find((f) => f.rule === "FD-REF-2").found, /codeNode_9/);
+  const dangling = r.findings.find((f) => f.rule === "FD-REF-2");
+  assert.match(dangling.found, /codeNode_9/);
+  assert.match(dangling.fix, /Pick the step/, "two codeNodes exist, so no single suggestion");
   assert.equal(r.findings.find((f) => f.rule === "FD-FILE-1").found, "@prompts/word-count_summary_system.md");
   assert.match(r.findings.find((f) => f.rule === "FD-EDGE-2").where, /codeNode_7/);
 });
@@ -33,6 +35,27 @@ test("fixed fixture: zero findings (code syntax inside scripts is legal)", () =>
   assert.deepEqual(r.findings, []);
   assert.equal(r.status, "pass");
   assert.deepEqual(r.summary.rulesSkipped, []);
+});
+
+test("dangling reference names the only step of the same type", () => {
+  const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
+  env.resources["@prompts/word-count_summary_user.md"] = "Summary so far: {{LLMNode_99.output.generatedResponse}}";
+  const f = audit(env).findings.find((x) => x.rule === "FD-REF-2");
+  assert.match(f.fix, /Did you mean "LLMNode_1"\?/);
+});
+
+test("code syntax repeated in one field is one finding with a count", () => {
+  const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
+  env.resources["@prompts/word-count_summary_user.md"] = "A: workflow.codeNode_1.output.x B: workflow.codeNode_1.output.x";
+  const refs = audit(env).findings.filter((x) => x.rule === "FD-REF-1");
+  assert.equal(refs.length, 1);
+  assert.match(refs[0].found, /\(2 times\)/);
+});
+
+test("@paths inside comments are not treated as file references", () => {
+  const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
+  env.flow = "/* prompts live in @prompts/... and @memory/... */\n" + env.flow;
+  assert.deepEqual(audit(env).findings, []);
 });
 
 test("accepts raw flow text, base64, and a JSON envelope string", () => {
