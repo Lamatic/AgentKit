@@ -45,6 +45,18 @@ test("dangling reference names the only step of the same type", () => {
   assert.match(f.fix, /Did you mean "LLMNode_1"\?/);
 });
 
+test("display-name reference is an error naming the id; a real id that looks like a word is fine", () => {
+  const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
+  env.resources["@prompts/word-count_summary_user.md"] = "Words: {{Count.output.word_count}}";
+  const f = audit(env).findings.find((x) => x.rule === "FD-REF-2");
+  assert.equal(f.severity, "error");
+  assert.match(f.fix, /display name, not its id.*Use "codeNode_1"/);
+  env.flow = env.flow.replaceAll("codeNode_1", "Count");
+  env.resources["@prompts/word-count_summary_user.md"] = "Words: {{Count.output.word_count}}";
+  env.resources["@scripts/word-count_code.ts"] = "output = 1;";
+  assert.deepEqual(audit(env).findings, [], "a node whose id is literally the name resolves");
+});
+
 test("code syntax repeated in one field is one finding with a count", () => {
   const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
   env.resources["@prompts/word-count_summary_user.md"] = "A: workflow.codeNode_1.output.x B: workflow.codeNode_1.output.x";

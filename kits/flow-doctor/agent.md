@@ -24,7 +24,7 @@ Flow Doctor checks a Lamatic flow for the mistakes that do not crash: a referenc
 | Rule | Severity | What it catches |
 |---|---|---|
 | FD-REF-1 | error | `workflow.step.output.x` outside a code node, where it is passed through as literal text |
-| FD-REF-2 | error | a reference to a step id that is not in the flow; it resolves to an empty string at run time. Display-name references are a warning |
+| FD-REF-2 | error | a reference to a step id that is not in the flow; it resolves to an empty string at run time. A reference by display name instead of id does the same |
 | FD-REF-3 | warning | suspicious forms such as `$workflow.` or `<workflow.` |
 | FD-FILE-1 | error | an `@prompts/`, `@scripts/`, `@model-configs/` … path with no file (needs the file list) |
 | FD-BR-1 | error | a branch or condition step with zero configured branches but drawn connections |
