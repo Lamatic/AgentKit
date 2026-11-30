@@ -26,6 +26,7 @@ test("broken fixture: findings carry evidence and the fix", () => {
   const dangling = r.findings.find((f) => f.rule === "FD-REF-2");
   assert.match(dangling.found, /codeNode_9/);
   assert.match(dangling.fix, /Pick the step/, "two codeNodes exist, so no single suggestion");
+  assert.match(dangling.fix, /empty string at run time/, "says what actually happens (verified in Studio)");
   assert.equal(r.findings.find((f) => f.rule === "FD-FILE-1").found, "@prompts/word-count_summary_system.md");
   assert.match(r.findings.find((f) => f.rule === "FD-EDGE-2").where, /codeNode_7/);
 });
