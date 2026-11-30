@@ -57,6 +57,21 @@ test("display-name reference is an error naming the id; a real id that looks lik
   assert.deepEqual(audit(env).findings, [], "a node whose id is literally the name resolves");
 });
 
+test("in code, references inside comments are ignored; in strings they are still checked", () => {
+  const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
+  env.resources["@scripts/word-count_code.ts"] =
+    "// never leave {{ node.output }} in comments\n/* {{ old_9.output }} */\nconst u = \"https://x.io\"; // {{ gone_1.output }}\noutput = 1;";
+  assert.deepEqual(audit(env).findings, []);
+  env.resources["@scripts/word-count_code.ts"] = "const s = \"// {{ codeNode_9.output.x }}\";\noutput = s;";
+  assert.equal(audit(env).findings.filter((f) => f.rule === "FD-REF-2").length, 1);
+});
+
+test("a $workflow. reference is reported once, as suspicious syntax", () => {
+  const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
+  env.resources["@prompts/word-count_summary_user.md"] = "Quote: $workflow.QuoteSend.output.generatedResponse";
+  assert.deepEqual(audit(env).findings.map((f) => f.rule), ["FD-REF-3"]);
+});
+
 test("code syntax repeated in one field is one finding with a count", () => {
   const env = kitEnvelope(path.join(FIX, "word-count-fixed"), "word-count.ts");
   env.resources["@prompts/word-count_summary_user.md"] = "A: workflow.codeNode_1.output.x B: workflow.codeNode_1.output.x";
