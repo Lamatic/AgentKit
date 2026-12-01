@@ -15,41 +15,55 @@
  *
  * ## Node Walkthrough
  * 1. `API Request` (graphqlNode) — receives `request`.
- * 2. `Match` (codeNode_688) — runs `@scripts/flow-doctor-check_match.ts`.
+ * 2. `Match` (codeNode_688) — runs `@scripts/flow-doctor-check_code-node-688_code.ts`.
  * 3. `API Response` (graphqlResponseNode) — returns the code step's result as `result`.
  * Code only: no model, no credentials.
  */
 
 // Flow: flow-doctor-check
 
+// -- Meta --
 export const meta = {
   "name": "flow-doctor-check",
   "description": "Checks one test case's actual output against expectations and catches unfilled variable paths.",
-  "tags": ["testing", "assertions"],
+  "tags": [
+    "testing",
+    "assertions"
+  ],
   "testInput": {
     "request": "{\"name\":\"word count\",\"actual\":{\"word_count\":\"workflow.codeNode_1.output.word_count\",\"char_count\":50},\"expect\":[{\"path\":\"word_count\",\"match\":\"numeric\",\"value\":11},{\"path\":\"char_count\",\"match\":\"numeric\",\"value\":50}]}"
   },
   "githubUrl": "https://github.com/Lamatic/AgentKit/tree/main/kits/flow-doctor",
   "documentationUrl": "",
-  "deployUrl": ""
+  "deployUrl": "",
+  "author": {
+    "name": "Sharif Amlani",
+    "email": "sharifocc@gmail.com"
+  }
 };
 
+// -- Inputs --
 export const inputs = {};
 
+// -- References --
 export const references = {
   "constitutions": {
     "default": "@constitutions/default.md"
   },
   "scripts": {
-    "flow_doctor_check_match": "@scripts/flow-doctor-check_match.ts"
+    "flow_doctor_check_code_node_688_code": "@scripts/flow-doctor-check_code-node-688_code.ts"
   }
 };
 
+// -- Nodes & Edges --
 export const nodes = [
   {
     "id": "triggerNode_1",
     "type": "triggerNode",
-    "position": { "x": 0, "y": 0 },
+    "position": {
+      "x": 0,
+      "y": 0
+    },
     "data": {
       "nodeId": "graphqlNode",
       "trigger": true,
@@ -64,11 +78,14 @@ export const nodes = [
   {
     "id": "codeNode_688",
     "type": "dynamicNode",
-    "position": { "x": 0, "y": 130 },
+    "position": {
+      "x": 0,
+      "y": 0
+    },
     "data": {
       "nodeId": "codeNode",
       "values": {
-        "code": "@scripts/flow-doctor-check_match.ts",
+        "code": "@scripts/flow-doctor-check_code-node-688_code.ts",
         "nodeName": "Match"
       }
     }
@@ -76,7 +93,10 @@ export const nodes = [
   {
     "id": "responseNode_triggerNode_1",
     "type": "responseNode",
-    "position": { "x": 0, "y": 260 },
+    "position": {
+      "x": 0,
+      "y": 0
+    },
     "data": {
       "nodeId": "graphqlResponseNode",
       "values": {
@@ -93,9 +113,30 @@ export const nodes = [
 ];
 
 export const edges = [
-  { "id": "triggerNode_1-codeNode_688", "source": "triggerNode_1", "target": "codeNode_688", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
-  { "id": "codeNode_688-responseNode_triggerNode_1", "source": "codeNode_688", "target": "responseNode_triggerNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
-  { "id": "response-trigger_triggerNode_1", "source": "triggerNode_1", "target": "responseNode_triggerNode_1", "sourceHandle": "to-response", "targetHandle": "from-trigger", "type": "responseEdge" }
+  {
+    "id": "triggerNode_1-codeNode_688",
+    "source": "triggerNode_1",
+    "target": "codeNode_688",
+    "sourceHandle": "bottom",
+    "targetHandle": "top",
+    "type": "defaultEdge"
+  },
+  {
+    "id": "codeNode_688-responseNode_triggerNode_1",
+    "source": "codeNode_688",
+    "target": "responseNode_triggerNode_1",
+    "sourceHandle": "bottom",
+    "targetHandle": "top",
+    "type": "defaultEdge"
+  },
+  {
+    "id": "response-trigger_triggerNode_1",
+    "source": "triggerNode_1",
+    "target": "responseNode_triggerNode_1",
+    "sourceHandle": "to-response",
+    "targetHandle": "from-trigger",
+    "type": "responseEdge"
+  }
 ];
 
 export default { meta, inputs, references, nodes, edges };

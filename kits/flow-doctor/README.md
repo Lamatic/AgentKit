@@ -74,8 +74,8 @@ node bench/scan-kits.mjs           # audit every kit in this repo, print totals
 | Path | What it is |
 |---|---|
 | `flows/` | the two Lamatic flows (exported from Studio) |
-| `scripts/flow-doctor-audit_*.ts` | the static checks: three code steps of `flow-doctor-audit` (parse → references → structure; Lamatic caps a code step at ~10 KB) |
-| `scripts/flow-doctor-check_match.ts` | the runtime checks (code node of `flow-doctor-check`) |
+| `scripts/flow-doctor-audit_code-node-{620,874,940}_code.ts` | the static checks: the three code steps of `flow-doctor-audit` (parse → references → structure; Lamatic caps a code step at ~10 KB) |
+| `scripts/flow-doctor-check_code-node-688_code.ts` | the runtime checks (code step of `flow-doctor-check`) |
 | `tests/` | offline tests and broken/fixed example flows |
 | `bench/scan-kits.mjs` | audit a whole AgentKit checkout |
 | `apps/` | the Next.js app |
