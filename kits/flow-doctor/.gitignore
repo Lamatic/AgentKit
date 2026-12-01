@@ -3,3 +3,6 @@ node_modules/
 .env
 .env.local
 *.log
+
+# The repo root ignores every folder named "scripts"; this kit's code-node scripts must be tracked.
+!scripts/

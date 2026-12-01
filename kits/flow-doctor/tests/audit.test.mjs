@@ -4,10 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { runScript, kitEnvelope, kitFlows, SCRIPTS, KIT_DIR } from "./harness.mjs";
+import { audit, kitEnvelope, kitFlows, SCRIPT_FILES, KIT_DIR } from "./harness.mjs";
 
 const FIX = path.join(KIT_DIR, "tests", "fixtures");
-const audit = (flow) => runScript(SCRIPTS.audit, { flow });
 const rules = (r) => r.findings.map((f) => f.rule).sort();
 
 test("broken fixture: all 8 seeded defects reported, nothing else", () => {
@@ -109,9 +108,12 @@ test("self-check: Flow Doctor's own flows lint clean", () => {
   }
 });
 
-test("scripts contain no template references except their one input", () => {
-  for (const file of Object.values(SCRIPTS)) {
-    const refs = fs.readFileSync(file, "utf8").match(/\{\{[^]*?\}\}/g) || [];
-    assert.equal(refs.length, 1, `${path.basename(file)}: ${refs.join(" | ")}`);
+test("code-step scripts read inputs through workflow and fit Lamatic's code-size cap", () => {
+  // Lamatic rejects a code step over ~10 KB of code ("Code payload too large"; measured 2026-11-30:
+  // 10,000 chars ran, 12,500 did not). Template references would also be substituted into the code.
+  for (const file of SCRIPT_FILES) {
+    const src = fs.readFileSync(file, "utf8");
+    assert.ok(!src.includes("{" + "{"), `${path.basename(file)} contains a template reference`);
+    assert.ok(src.length <= 9500, `${path.basename(file)} is ${src.length} chars (cap 9,500)`);
   }
 });

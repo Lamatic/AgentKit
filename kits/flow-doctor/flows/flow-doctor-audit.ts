@@ -15,8 +15,11 @@
  *
  * ## Node Walkthrough
  * 1. `API Request` (graphqlNode) — receives `flow`.
- * 2. `Lint` (codeNode) — runs `@scripts/flow-doctor-audit_lint.ts`: parses the flow and applies the checks.
- * 3. `API Response` (graphqlResponseNode) — returns the code step's report as `report`.
+ * 2. `Parse` (codeNode_620) — `@scripts/flow-doctor-audit_parse.ts`: reads the input, parses the flow.
+ * 3. `References` (codeNode_874) — `@scripts/flow-doctor-audit_references.ts`: FD-REF-1/2/3.
+ * 4. `Structure` (codeNode_940) — `@scripts/flow-doctor-audit_structure.ts`: the other checks + the report.
+ * 5. `API Response` (graphqlResponseNode) — returns the report as `report`.
+ * Three code steps because Lamatic caps a code step at ~10 KB of code.
  * Code only: no model, no credentials.
  */
 
@@ -41,7 +44,9 @@ export const references = {
     "default": "@constitutions/default.md"
   },
   "scripts": {
-    "flow_doctor_audit_lint": "@scripts/flow-doctor-audit_lint.ts"
+    "flow_doctor_audit_parse": "@scripts/flow-doctor-audit_parse.ts",
+    "flow_doctor_audit_references": "@scripts/flow-doctor-audit_references.ts",
+    "flow_doctor_audit_structure": "@scripts/flow-doctor-audit_structure.ts"
   }
 };
 
@@ -62,21 +67,45 @@ export const nodes = [
     }
   },
   {
-    "id": "codeNode_1",
+    "id": "codeNode_620",
     "type": "dynamicNode",
     "position": { "x": 0, "y": 130 },
     "data": {
       "nodeId": "codeNode",
       "values": {
-        "code": "@scripts/flow-doctor-audit_lint.ts",
-        "nodeName": "Lint"
+        "code": "@scripts/flow-doctor-audit_parse.ts",
+        "nodeName": "Parse"
+      }
+    }
+  },
+  {
+    "id": "codeNode_874",
+    "type": "dynamicNode",
+    "position": { "x": 0, "y": 260 },
+    "data": {
+      "nodeId": "codeNode",
+      "values": {
+        "code": "@scripts/flow-doctor-audit_references.ts",
+        "nodeName": "References"
+      }
+    }
+  },
+  {
+    "id": "codeNode_940",
+    "type": "dynamicNode",
+    "position": { "x": 0, "y": 390 },
+    "data": {
+      "nodeId": "codeNode",
+      "values": {
+        "code": "@scripts/flow-doctor-audit_structure.ts",
+        "nodeName": "Structure"
       }
     }
   },
   {
     "id": "responseNode_triggerNode_1",
     "type": "responseNode",
-    "position": { "x": 0, "y": 260 },
+    "position": { "x": 0, "y": 520 },
     "data": {
       "nodeId": "graphqlResponseNode",
       "values": {
@@ -86,15 +115,17 @@ export const nodes = [
         "nodeName": "API Response",
         "webhookUrl": "",
         "retry_delay": "0",
-        "outputMapping": "{\n  \"report\": \"{{codeNode_1.output}}\"\n}"
+        "outputMapping": "{\n  \"report\": \"{{codeNode_940.output}}\"\n}"
       }
     }
   }
 ];
 
 export const edges = [
-  { "id": "triggerNode_1-codeNode_1", "source": "triggerNode_1", "target": "codeNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
-  { "id": "codeNode_1-responseNode_triggerNode_1", "source": "codeNode_1", "target": "responseNode_triggerNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
+  { "id": "triggerNode_1-codeNode_620", "source": "triggerNode_1", "target": "codeNode_620", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
+  { "id": "codeNode_620-codeNode_874", "source": "codeNode_620", "target": "codeNode_874", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
+  { "id": "codeNode_874-codeNode_940", "source": "codeNode_874", "target": "codeNode_940", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
+  { "id": "codeNode_940-responseNode_triggerNode_1", "source": "codeNode_940", "target": "responseNode_triggerNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
   { "id": "response-trigger_triggerNode_1", "source": "triggerNode_1", "target": "responseNode_triggerNode_1", "sourceHandle": "to-response", "targetHandle": "from-trigger", "type": "responseEdge" }
 ];
 

@@ -2,9 +2,8 @@
 // Run: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runScript, SCRIPTS } from "./harness.mjs";
+import { check } from "./harness.mjs";
 
-const check = (request) => runScript(SCRIPTS.check, { request });
 const WORD_COUNT = [
   { path: "word_count", match: "numeric", value: 11 },
   { path: "char_count", match: "numeric", value: 50 },

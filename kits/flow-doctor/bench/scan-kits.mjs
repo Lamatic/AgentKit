@@ -4,7 +4,7 @@
 //   one row per finding for review.
 import fs from "node:fs";
 import path from "node:path";
-import { runScript, kitEnvelope, kitFlows, SCRIPTS, KIT_DIR } from "../tests/harness.mjs";
+import { audit, kitEnvelope, kitFlows, KIT_DIR } from "../tests/harness.mjs";
 
 const args = process.argv.slice(2);
 const csvAt = args.indexOf("--csv");
@@ -25,7 +25,7 @@ for (const kit of fs.readdirSync(kitsDir).sort()) {
   let kitHas = false;
   for (const flow of flows) {
     totals.flows++;
-    const r = runScript(SCRIPTS.audit, { flow: kitEnvelope(kitDir, flow) });
+    const r = audit(kitEnvelope(kitDir, flow));
     if (r.status === "unreadable") { totals.unreadable++; problems.push(`${kit}/${flow}: ${r.problems.join("; ")}`); continue; }
     if (r.status === "fail") totals.failing++;
     if (r.findings.length) { totals.flowsWithFindings++; kitHas = true; }
