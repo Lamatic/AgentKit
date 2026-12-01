@@ -59,6 +59,8 @@ Each test is an input plus one or more expectations on the response:
 
 `match` is `exact`, `numeric` (with optional `tolerance`), `contains`, `regex`, or `exists`. Any response field that comes back as a variable path instead of data fails automatically.
 
+Tests can also run on their own: enter just the flow ID and test cases, with no flow uploaded, and the report marks the wiring "not checked".
+
 ## Run it offline
 
 No install needed for the checks themselves (Node 18+):
