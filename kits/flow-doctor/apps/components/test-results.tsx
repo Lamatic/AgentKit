@@ -29,19 +29,25 @@ export function TestResults({ tests, targetFlowId }: { tests: CheckResult[]; tar
                 <span className="text-sm font-medium">{t.name}</span>
               </div>
               {t.error && <p className="pl-6 text-sm text-rose-400">{t.error}</p>}
-              <ul className="space-y-1 pl-6">
+              <ul className="space-y-3 pl-6">
                 {testLines(t).map((l, j) => {
                   const p = lineParts(l)
                   return (
-                    <li key={j} className="text-sm">
-                      <span className={cn("font-mono text-xs", l.pass ? "text-emerald-400" : "text-rose-400")}>{l.pass ? "✓" : "✗"}</span>{" "}
-                      <code className="font-mono text-xs">{l.path}</code>
-                      {l.match && <span className="text-muted-foreground"> ({l.match})</span>}{" "}
-                      <span className={l.pass ? "text-muted-foreground" : "text-rose-300"}>
-                        {p.text}
-                        {p.code !== undefined && <code className="font-mono text-xs">{p.code}</code>}
-                        {p.after}
-                      </span>
+                    <li key={j} className="grid grid-cols-[16px_1fr] gap-x-2 gap-y-1 text-sm">
+                      <span className={cn("font-mono text-xs leading-5", l.pass ? "text-emerald-400" : "text-rose-400")}>{l.pass ? "✓" : "✗"}</span>
+                      <div className="min-w-0 space-y-1">
+                        <div>
+                          <code className="font-mono text-xs">{l.path}</code>
+                          {l.match && <span className="text-xs text-muted-foreground"> ({l.match})</span>}
+                        </div>
+                        <div className={l.pass ? "text-muted-foreground" : "text-rose-300"}>
+                          {p.text}
+                          {p.code !== undefined && (
+                            <code className="mx-0.5 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs text-rose-200 [overflow-wrap:anywhere]">{p.code}</code>
+                          )}
+                          {p.after}
+                        </div>
+                      </div>
                     </li>
                   )
                 })}

@@ -29,6 +29,7 @@ export default function FlowDoctorPage() {
   const [pasted, setPasted] = useState("")
   const [flowId, setFlowId] = useState("")
   const [testsText, setTestsText] = useState("")
+  const [editTests, setEditTests] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [result, setResult] = useState<DoctorReport | null>(null)
   const [runError, setRunError] = useState("")
@@ -37,6 +38,16 @@ export default function FlowDoctorPage() {
   const hasTests = testsText.trim().length > 0
   const hasFlow = mode === "upload" ? Boolean(flowPath) : pasted.trim().length > 0
   const blocker = runBlocker({ hasFlow, flowId, testsText })
+  const testsSummary = useMemo(() => {
+    try {
+      const t = JSON.parse(testsText)
+      if (!Array.isArray(t) || !t.length) return ""
+      const checks = t.reduce((n, c) => n + (Array.isArray(c?.expect) ? c.expect.length : 0), 0)
+      return `${plural(t.length, "test")} · ${plural(checks, "check")}`
+    } catch {
+      return ""
+    }
+  }, [testsText])
   const runsTests = hasTests && flowId.trim().length > 0
   const exampleTests = JSON.stringify(EXAMPLE_TESTS, null, 2)
 
@@ -68,6 +79,7 @@ export default function FlowDoctorPage() {
     setMode("upload")
     applyFiles(variant === "broken" ? BROKEN_EXAMPLE : FIXED_EXAMPLE, `${variant} example`)
     setTestsText(exampleTests)
+    setEditTests(false)
   }
 
   const onRun = async () => {
@@ -225,17 +237,27 @@ export default function FlowDoctorPage() {
                   </Label>
                   <Input id="flow-id" autoComplete="off" placeholder="180e22fa-…" className="bg-black/20 font-mono text-xs" value={flowId} onChange={(e) => { clearResult(); setFlowId(e.target.value) }} disabled={isLoading} />
                 </div>
-                <Textarea
-                  aria-label="Test cases (JSON)"
-                  placeholder='[{ "input": { … }, "expect": [{ "path": "answer", "match": "contains", "value": "…" }] }]'
-                  className="h-[112px] min-h-[96px] max-h-[220px] resize-y overflow-y-auto font-mono text-xs [field-sizing:fixed] bg-black/20"
-                  value={testsText}
-                  onChange={(e) => {
-                    clearResult()
-                    setTestsText(e.target.value)
-                  }}
-                  disabled={isLoading}
-                />
+                {testsSummary && !editTests ? (
+                  <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2.5 text-sm">
+                    <span className="font-mono text-xs">{testsSummary}</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setEditTests(true)} disabled={isLoading} className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
+                      Edit
+                    </Button>
+                  </div>
+                ) : (
+                  <Textarea
+                    aria-label="Test cases (JSON)"
+                    placeholder='[{ "input": { … }, "expect": [{ "path": "answer", "match": "contains", "value": "…" }] }]'
+                    className="h-[112px] min-h-[96px] max-h-[220px] resize-y overflow-y-auto font-mono text-xs [field-sizing:fixed] bg-black/20"
+                    value={testsText}
+                    onChange={(e) => {
+                      clearResult()
+                      setTestsText(e.target.value)
+                    }}
+                    disabled={isLoading}
+                    autoFocus={editTests}
+                  />
+                )}
                 {hasFlow && hasTests && !flowId.trim() && <p className="text-xs text-muted-foreground">Tests run once you add the ID of the deployed flow.</p>}
               </div>
 
@@ -274,8 +296,8 @@ export default function FlowDoctorPage() {
           {result ? (
             <>
               <ReportSummary report={result} />
-              {result.audit && <FindingsList findings={result.audit.findings} />}
               <TestResults tests={result.tests} targetFlowId={result.targetFlowId} />
+              {result.audit && <FindingsList findings={result.audit.findings} />}
             </>
           ) : (
             <div className="flex min-h-[460px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.01]">

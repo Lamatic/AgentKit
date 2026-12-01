@@ -39,10 +39,12 @@ export function FindingsList({ findings }: { findings: Finding[] }) {
                     {f.fix}
                   </span>
                 </div>
-                <div className="grid grid-cols-[48px_1fr] gap-2 px-1 text-xs leading-relaxed text-muted-foreground">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide">Found</span>
-                  <code className="whitespace-pre-wrap font-mono [overflow-wrap:anywhere]">{f.found}</code>
-                </div>
+                <details className="group px-1 text-xs text-muted-foreground">
+                  <summary className="cursor-pointer list-none select-none text-[11px] font-semibold uppercase tracking-wide hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <span className="inline-block transition-transform group-open:rotate-90">›</span> Found
+                  </summary>
+                  <code className="mt-1.5 block whitespace-pre-wrap rounded-md bg-black/30 px-2.5 py-2 font-mono leading-relaxed [overflow-wrap:anywhere]">{f.found}</code>
+                </details>
               </div>
             </div>
           )

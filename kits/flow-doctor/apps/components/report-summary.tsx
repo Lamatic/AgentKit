@@ -45,22 +45,31 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
             {passed ? <CheckCircle2 className="h-6 w-6" /> : status === "unreadable" ? <FileWarning className="h-6 w-6" /> : <XCircle className="h-6 w-6" />}
             {passed ? "PASS" : status === "unreadable" ? "COULDN'T READ THE FLOW" : "FAIL"}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {status === "unreadable" && audit
-              ? audit.problems.join(" ")
-              : summaryLine(report)}
-          </p>
+          {status === "unreadable" && audit ? (
+            <p className="mt-1 text-sm text-muted-foreground">{audit.problems.join(" ")}</p>
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {audit ? (
+                <>
+                  <Stat label="Errors" value={audit.summary.errors} tone={audit.summary.errors ? "bad" : "muted"} />
+                  <Stat label="Warnings" value={audit.summary.warnings} tone={audit.summary.warnings ? "warn" : "muted"} />
+                  <Stat label="Rules run" value={audit.summary.rulesRun} tone="muted" />
+                </>
+              ) : (
+                <Stat label="Wiring" value="Not checked" tone="muted" />
+              )}
+              {tests.length > 0 && (
+                <Stat label="Tests passed" value={`${testsPassed} of ${tests.length}`} tone={testsPassed === tests.length ? "good" : "bad"} />
+              )}
+            </div>
+          )}
           {audit?.flow && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-3 text-xs text-muted-foreground">
               {audit.flow.name || "Unnamed flow"} · {plural(audit.flow.nodes, "step")} · {plural(audit.flow.edges, "connection")}
             </p>
           )}
+          {!audit && <p className="mt-3 text-xs text-muted-foreground">{summaryLine(report)}</p>}
           {report.testsSkipped && <p className="mt-2 text-sm text-muted-foreground">{TESTS_SKIPPED}</p>}
-          {tests.length > 0 && (
-            <p className={cn("mt-2 text-sm font-medium", testsPassed === tests.length ? "text-emerald-400" : "text-rose-400")}>
-              Tests: {testsPassed} of {tests.length} passed
-            </p>
-          )}
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={copy} className="gap-1.5 text-muted-foreground hover:text-foreground">
@@ -76,6 +85,22 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
       {audit && audit.summary.rulesSkipped.length > 0 && (
         <p className="mt-4 text-xs text-muted-foreground">Not checked: {audit.summary.rulesSkipped.join(" · ")}</p>
       )}
+    </div>
+  )
+}
+
+const TONES = {
+  bad: "border-rose-500/25 bg-rose-500/10 text-rose-300",
+  warn: "border-amber-500/25 bg-amber-500/10 text-amber-300",
+  good: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
+  muted: "border-white/10 bg-white/[0.03] text-foreground",
+}
+
+function Stat({ label, value, tone }: { label: string; value: number | string; tone: keyof typeof TONES }) {
+  return (
+    <div className={cn("rounded-lg border px-3 py-1.5", TONES[tone])}>
+      <div className="text-lg font-semibold leading-tight tabular-nums">{value}</div>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
     </div>
   )
 }
