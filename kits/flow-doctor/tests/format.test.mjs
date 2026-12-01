@@ -66,10 +66,10 @@ test("a missing deployed flow says which ID to check; other errors pass through"
   assert.equal(flowRunError("Your flow timed out after 60s", id), "Your flow timed out after 60s");
 });
 
-test("the card names why it failed when the audit passed but tests did not", () => {
+test("an audit PASS with failing tests says the audit passed (the Tests line gives the count)", () => {
   const passAudit = audit("pass", 0, 0, 9);
   const t = (status) => ({ status });
-  assert.equal(summaryLine({ audit: passAudit, tests: [t("pass"), t("fail")] }), "Audit: PASS · Tests: 1 of 2 passed");
+  assert.equal(summaryLine({ audit: passAudit, tests: [t("pass"), t("fail")] }), "Audit: PASS");
   assert.equal(summaryLine({ audit: passAudit, tests: [t("pass")] }), "No problems found · 9 rules run");
   assert.equal(summaryLine({ audit: audit("fail", 2, 1, 9), tests: [t("fail")] }), "2 errors · 1 warning · 9 rules run");
   assert.equal(summaryLine({ audit: audit("pass", 0, 1, 9), tests: [] }), "0 errors · 1 warning · 9 rules run");

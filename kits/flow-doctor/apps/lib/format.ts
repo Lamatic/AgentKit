@@ -86,7 +86,8 @@ export function flowRunError(message: string, flowId: string): string {
 export function summaryLine(report: { audit: Counted; tests: { status: string }[] }): string | null {
   const { audit, tests } = report
   const passed = tests.filter((t) => t.status === "pass").length
-  if (audit.status === "pass" && passed < tests.length) return `Audit: PASS · Tests: ${passed} of ${tests.length} passed`
+  // The card's red Tests line already gives the count, so only say the audit itself passed.
+  if (audit.status === "pass" && passed < tests.length) return "Audit: PASS"
   if (audit.status === "pass" && audit.summary.errors + audit.summary.warnings === 0) {
     return `No problems found · ${audit.summary.rulesRun} ${audit.summary.rulesRun === 1 ? "rule" : "rules"} run`
   }
