@@ -15,7 +15,7 @@
  *
  * ## Node Walkthrough
  * 1. `API Request` (graphqlNode) — receives `request`.
- * 2. `Match` (codeNode) — runs `@scripts/flow-doctor-check_match.ts`.
+ * 2. `Match` (codeNode_688) — runs `@scripts/flow-doctor-check_match.ts`.
  * 3. `API Response` (graphqlResponseNode) — returns the code step's result as `result`.
  * Code only: no model, no credentials.
  */
@@ -62,7 +62,7 @@ export const nodes = [
     }
   },
   {
-    "id": "codeNode_1",
+    "id": "codeNode_688",
     "type": "dynamicNode",
     "position": { "x": 0, "y": 130 },
     "data": {
@@ -86,15 +86,15 @@ export const nodes = [
         "nodeName": "API Response",
         "webhookUrl": "",
         "retry_delay": "0",
-        "outputMapping": "{\n  \"result\": \"{{codeNode_1.output}}\"\n}"
+        "outputMapping": "{\n  \"result\": \"{{codeNode_688.output}}\"\n}"
       }
     }
   }
 ];
 
 export const edges = [
-  { "id": "triggerNode_1-codeNode_1", "source": "triggerNode_1", "target": "codeNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
-  { "id": "codeNode_1-responseNode_triggerNode_1", "source": "codeNode_1", "target": "responseNode_triggerNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
+  { "id": "triggerNode_1-codeNode_688", "source": "triggerNode_1", "target": "codeNode_688", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
+  { "id": "codeNode_688-responseNode_triggerNode_1", "source": "codeNode_688", "target": "responseNode_triggerNode_1", "sourceHandle": "bottom", "targetHandle": "top", "type": "defaultEdge" },
   { "id": "response-trigger_triggerNode_1", "source": "triggerNode_1", "target": "responseNode_triggerNode_1", "sourceHandle": "to-response", "targetHandle": "from-trigger", "type": "responseEdge" }
 ];
 

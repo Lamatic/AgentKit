@@ -23,7 +23,7 @@ flow ID + test cases ──► your flow, once per test ──► flow-doctor-ch
 
 - **Deterministic.** Every check is a plain rule. No model, no model key, same report every time.
 - **Two code-only Lamatic flows** do the work; the Next.js app only collects input and shows the report.
-- **Tested the way it runs.** The offline tests execute the exact code-node scripts the flows use.
+- **Tested the way it runs.** The offline tests read the flow files and run each code step in order, exactly as Lamatic does. The same report came back from Lamatic Studio, field for field.
 
 What it checks: see the table in [agent.md](./agent.md#checks).
 
@@ -74,7 +74,7 @@ node bench/scan-kits.mjs           # audit every kit in this repo, print totals
 | Path | What it is |
 |---|---|
 | `flows/` | the two Lamatic flows (exported from Studio) |
-| `scripts/flow-doctor-audit_lint.ts` | the static checks (code node of `flow-doctor-audit`) |
+| `scripts/flow-doctor-audit_*.ts` | the static checks: three code steps of `flow-doctor-audit` (parse → references → structure; Lamatic caps a code step at ~10 KB) |
 | `scripts/flow-doctor-check_match.ts` | the runtime checks (code node of `flow-doctor-check`) |
 | `tests/` | offline tests and broken/fixed example flows |
 | `bench/scan-kits.mjs` | audit a whole AgentKit checkout |

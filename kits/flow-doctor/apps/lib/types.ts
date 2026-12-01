@@ -1,5 +1,5 @@
 // Shared data contracts for Flow Doctor. These mirror what the two code-node scripts return
-// (scripts/flow-doctor-audit_lint.ts and scripts/flow-doctor-check_match.ts).
+// (scripts/flow-doctor-audit_*.ts, assembled by the structure step, and scripts/flow-doctor-check_match.ts).
 
 export type Severity = "error" | "warning"
 
