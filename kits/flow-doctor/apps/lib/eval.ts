@@ -2,7 +2,7 @@
 // (no React, no server-only APIs).
 
 import type { AuditReport, CheckResult, DoctorReport } from "@/lib/types"
-import { countsLine, plural } from "@/lib/format"
+import { countsLine, lineParts, plural, testLines } from "@/lib/format"
 
 /** Decode the HTML entities Lamatic sometimes emits (e.g. &#039; -> '). */
 export function decodeHtmlEntities(input: string): string {
@@ -80,9 +80,12 @@ function auditMarkdown(audit: AuditReport): string[] {
 
 function testMarkdown(t: CheckResult): string[] {
   const lines = [`### ${t.status === "pass" ? "✓" : "✗"} ${t.name}`]
-  if (t.error) lines.push(`- Could not run the flow: ${t.error}`)
-  for (const v of t.verdicts) lines.push(`- ${v.pass ? "✓" : "✗"} ${fence(v.path)} (${v.match})${v.pass ? "" : ` — ${v.reason}`}`)
-  for (const l of t.leaks) lines.push(`- ✗ ${l.rule} ${fence(l.path)} returned ${fence(l.value)}`)
+  if (t.error) lines.push(`- ${t.error}`)
+  for (const l of testLines(t)) {
+    const p = lineParts(l)
+    const desc = p.text + (p.code !== undefined ? fence(p.code) : "") + (p.after ?? "")
+    lines.push(`- ${l.pass ? "✓" : "✗"} ${fence(l.path)}${l.match ? ` (${l.match})` : ""}${desc ? ` — ${desc}` : ""}`)
+  }
   return lines
 }
 
@@ -90,7 +93,8 @@ export function reportToMarkdown(report: DoctorReport): string {
   const lines = [`# Flow Doctor report — ${overallStatus(report).toUpperCase()}`, "", ...auditMarkdown(report.audit)]
   if (report.tests.length) {
     const passed = report.tests.filter((t) => t.status === "pass").length
-    lines.push("", `## Tests — ${passed} of ${report.tests.length} passed`, "")
+    const target = report.targetFlowId ? ` · flow ${report.targetFlowId}` : ""
+    lines.push("", `## Tests — ${passed} of ${report.tests.length} passed${target}`, "")
     for (const t of report.tests) lines.push(...testMarkdown(t), "")
   }
   return lines.join("\n") + "\n"

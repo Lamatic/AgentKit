@@ -3,6 +3,7 @@
 import lamaticConfig from "../../lamatic.config"
 import { getLamaticClient } from "@/lib/lamatic-client"
 import { mapWithConcurrency, parseFlowOutput } from "@/lib/eval"
+import { flowRunError } from "@/lib/format"
 import type { AuditEnvelope, AuditReport, CheckResult, DoctorReport, TestCase } from "@/lib/types"
 
 // Test cases run one at a time: the target flow may call rate-limited providers, and a
@@ -62,9 +63,9 @@ async function runTest(targetFlowId: string, test: TestCase, index: number, chec
   const name = test.name || `Test ${index + 1}`
   let actual: unknown
   try {
-    actual = await runFlow(targetFlowId, test.input, `Your flow (${name})`)
+    actual = await runFlow(targetFlowId, test.input, "Your flow")
   } catch (error) {
-    return { name, status: "error", verdicts: [], leaks: [], error: error instanceof Error ? error.message : "Flow run failed" }
+    return { name, status: "error", verdicts: [], leaks: [], error: flowRunError(error instanceof Error ? error.message : "Flow run failed", targetFlowId) }
   }
   const result = await runFlow(checkFlowId, { request: JSON.stringify({ name, actual, expect: test.expect }) }, "Check flow")
   return parseFlowOutput<CheckResult>(result.result, "Check flow")
@@ -98,7 +99,7 @@ export async function runFlowDoctor(
       const checkFlowId = resolveFlowId("flow-doctor-check")
       results = await mapWithConcurrency(cases, CONCURRENCY, (test, i) => runTest(targetFlowId.trim(), test, i, checkFlowId))
     }
-    return { success: true, data: { audit, tests: results } }
+    return { success: true, data: { audit, tests: results, ...(cases.length ? { targetFlowId: targetFlowId.trim() } : {}) } }
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Flow Doctor run failed" }
   }

@@ -23,3 +23,74 @@ export function reportFileName(flowName: string): string {
   const slug = flowName.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase()
   return `flow-doctor-${slug || "report"}.md`
 }
+
+interface VerdictLike {
+  path: string
+  match: string
+  actual: unknown
+  pass: boolean
+  rule?: string
+  reason: string
+}
+
+interface TestLike {
+  verdicts: VerdictLike[]
+  leaks: { rule: string; path: string; value: string }[]
+}
+
+/** One line of a test's result, shared by the card and the markdown report. */
+export interface TestLine {
+  pass: boolean
+  path: string
+  match?: string
+  rule?: string
+  /** What came back instead of a value (FD-RUN-1). */
+  returned?: string
+  /** The value a passing check matched. */
+  value?: string
+  reason?: string
+}
+
+const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v))
+
+/** Each path once: the checks first, then any variable names returned at paths no check covers. */
+export function testLines(t: TestLike): TestLine[] {
+  const lines: TestLine[] = t.verdicts.map((v) => {
+    const base = { pass: v.pass, path: v.path, match: v.match }
+    if (v.pass) return { ...base, value: show(v.actual) }
+    if (v.rule === "FD-RUN-1") return { ...base, rule: v.rule, returned: show(v.actual) }
+    return { ...base, rule: v.rule, reason: v.reason }
+  })
+  const checked = new Set(t.verdicts.map((v) => v.path))
+  for (const l of t.leaks) if (!checked.has(l.path)) lines.push({ pass: false, path: l.path, rule: l.rule, returned: l.value })
+  return lines
+}
+
+/** A line's description as text, plus the literal to set as code when there is one. */
+export function lineParts(l: TestLine): { text: string; code?: string; after?: string } {
+  if (l.pass) return { text: l.value ?? "" }
+  const rule = l.rule ? `${l.rule}: ` : ""
+  if (l.returned !== undefined) return { text: `${rule}returned `, code: l.returned, after: " instead of its value" }
+  return { text: `${rule}${l.reason ?? ""}` }
+}
+
+/** Point the user at the Flow ID when Lamatic can't find the flow; otherwise keep the message. */
+export function flowRunError(message: string, flowId: string): string {
+  return /workflow not found/i.test(message) ? `No deployed flow with ID ${flowId} — check the Flow ID.` : message
+}
+
+/** The line under the verdict on the result card, or null when the flow couldn't be read. */
+export function summaryLine(report: { audit: Counted; tests: { status: string }[] }): string | null {
+  const { audit, tests } = report
+  const passed = tests.filter((t) => t.status === "pass").length
+  if (audit.status === "pass" && passed < tests.length) return `Audit: PASS · Tests: ${passed} of ${tests.length} passed`
+  if (audit.status === "pass" && audit.summary.errors + audit.summary.warnings === 0) {
+    return `No problems found · ${audit.summary.rulesRun} ${audit.summary.rulesRun === 1 ? "rule" : "rules"} run`
+  }
+  return countsLine(audit)
+}
+
+/** "180e22fa-a150-…" -> "180e22fa…". */
+export function shortId(id: string): string {
+  return id.length > 8 ? `${id.slice(0, 8)}…` : id
+}

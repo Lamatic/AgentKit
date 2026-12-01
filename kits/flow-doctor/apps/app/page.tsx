@@ -273,7 +273,7 @@ export default function FlowDoctorPage() {
             <>
               <ReportSummary report={result} testsSkipped={testsSkipped} />
               <FindingsList findings={result.audit.findings} />
-              <TestResults tests={result.tests} />
+              <TestResults tests={result.tests} targetFlowId={result.targetFlowId} />
             </>
           ) : (
             <div className="flex min-h-[460px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.01]">

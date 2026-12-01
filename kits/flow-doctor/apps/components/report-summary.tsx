@@ -5,7 +5,7 @@ import { CheckCircle2, ClipboardCopy, Download, FileWarning, XCircle } from "luc
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { overallStatus, reportToMarkdown } from "@/lib/eval"
-import { countsLine, plural, reportFileName } from "@/lib/format"
+import { plural, reportFileName, summaryLine } from "@/lib/format"
 import type { DoctorReport } from "@/lib/types"
 
 export function ReportSummary({ report, testsSkipped = false }: { report: DoctorReport; testsSkipped?: boolean }) {
@@ -48,9 +48,7 @@ export function ReportSummary({ report, testsSkipped = false }: { report: Doctor
           <p className="mt-1 text-sm text-muted-foreground">
             {status === "unreadable"
               ? audit.problems.join(" ")
-              : passed && audit.findings.length === 0
-                ? `No problems found · ${audit.summary.rulesRun} ${audit.summary.rulesRun === 1 ? "rule" : "rules"} run`
-                : countsLine(audit)}
+              : summaryLine(report)}
           </p>
           {audit.flow && (
             <p className="mt-0.5 text-xs text-muted-foreground">

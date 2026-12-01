@@ -65,4 +65,6 @@ export interface AuditEnvelope {
 export interface DoctorReport {
   audit: AuditReport
   tests: CheckResult[]
+  /** The deployed flow the tests ran against, when tests ran. */
+  targetFlowId?: string
 }
