@@ -13,6 +13,7 @@ import { runFlowDoctor } from "@/actions/orchestrate"
 import { buildEnvelope, listFlows, normalizePaths, type KitFile } from "@/lib/envelope"
 import { BROKEN_EXAMPLE, EXAMPLE_TESTS, FIXED_EXAMPLE } from "@/lib/examples"
 import { cn } from "@/lib/utils"
+import { plural } from "@/lib/format"
 import type { AuditEnvelope, DoctorReport } from "@/lib/types"
 
 type Mode = "upload" | "paste"
@@ -30,15 +31,24 @@ export default function FlowDoctorPage() {
   const [testsText, setTestsText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [result, setResult] = useState<DoctorReport | null>(null)
+  const [testsSkipped, setTestsSkipped] = useState(false)
   const [runError, setRunError] = useState("")
 
   const flows = useMemo(() => listFlows(files), [files])
   const hasTests = testsText.trim().length > 0
   const ready = mode === "upload" ? Boolean(flowPath) : pasted.trim().length > 0
+  const exampleTests = JSON.stringify(EXAMPLE_TESTS, null, 2)
+
+  // Any change to what would be checked makes the shown result stale, so drop it.
+  const clearResult = () => {
+    setResult(null)
+    setRunError("")
+  }
 
   const applyFiles = (next: KitFile[], label: string) => {
     const normalized = normalizePaths(next)
     const found = listFlows(normalized)
+    clearResult()
     setFiles(normalized)
     setFolderLabel(label)
     setFlowPath(found[0] ?? "")
@@ -49,19 +59,18 @@ export default function FlowDoctorPage() {
     const list = Array.from(e.target.files ?? [])
     const picked = list.filter((f) => TEXT_FILE.test(f.name) && f.size <= MAX_FILE_BYTES && !f.webkitRelativePath.includes("node_modules/"))
     const read = await Promise.all(picked.map(async (f) => ({ path: f.webkitRelativePath || f.name, content: await f.text() })))
+    if (testsText === exampleTests) setTestsText("")
     applyFiles(read, list[0]?.webkitRelativePath.split("/")[0] ?? "")
   }
 
   const loadExample = (variant: "broken" | "fixed") => {
     setMode("upload")
     applyFiles(variant === "broken" ? BROKEN_EXAMPLE : FIXED_EXAMPLE, `${variant} example`)
-    setTestsText(JSON.stringify(EXAMPLE_TESTS, null, 2))
-    setResult(null)
+    setTestsText(exampleTests)
   }
 
   const onRun = async () => {
-    setRunError("")
-    setResult(null)
+    clearResult()
     let envelope: AuditEnvelope
     let tests: unknown = null
     try {
@@ -74,8 +83,10 @@ export default function FlowDoctorPage() {
     setIsLoading(true)
     try {
       const res = await runFlowDoctor(envelope, flowId, tests)
-      if (res.success && res.data) setResult(res.data)
-      else setRunError(res.error || "Flow Doctor run failed.")
+      if (res.success && res.data) {
+        setResult(res.data)
+        setTestsSkipped(hasTests && !flowId.trim())
+      } else setRunError(res.error || "Flow Doctor run failed.")
     } catch (e) {
       setRunError(e instanceof Error ? e.message : "Flow Doctor run failed.")
     } finally {
@@ -118,7 +129,10 @@ export default function FlowDoctorPage() {
                     type="button"
                     role="tab"
                     aria-selected={mode === m}
-                    onClick={() => setMode(m)}
+                    onClick={() => {
+                      if (m !== mode) clearResult()
+                      setMode(m)
+                    }}
                     disabled={isLoading}
                     className={cn(
                       "rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
@@ -137,7 +151,7 @@ export default function FlowDoctorPage() {
                     className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/15 bg-black/20 px-3 py-3 text-sm text-muted-foreground hover:text-foreground"
                   >
                     <FolderOpen className="h-4 w-4" />
-                    {folderLabel ? `${folderLabel} · ${files.length} files` : "Choose folder…"}
+                    {folderLabel ? `${folderLabel} · ${plural(files.length, "file")}` : "Choose folder…"}
                   </label>
                   <input
                     id="folder"
@@ -156,7 +170,10 @@ export default function FlowDoctorPage() {
                       <select
                         id="flow-pick"
                         value={flowPath}
-                        onChange={(e) => setFlowPath(e.target.value)}
+                        onChange={(e) => {
+                          clearResult()
+                          setFlowPath(e.target.value)
+                        }}
                         disabled={isLoading}
                         className="w-full rounded-md border border-white/10 bg-black/20 px-3 py-2 text-sm"
                       >
@@ -177,7 +194,10 @@ export default function FlowDoctorPage() {
                     placeholder="export const nodes = [ … ]"
                     className="min-h-[140px] max-h-[260px] resize-y overflow-y-auto font-mono text-xs [field-sizing:fixed] bg-black/20"
                     value={pasted}
-                    onChange={(e) => setPasted(e.target.value)}
+                    onChange={(e) => {
+                      clearResult()
+                      setPasted(e.target.value)
+                    }}
                     disabled={isLoading}
                   />
                   <p className="text-xs text-muted-foreground">Prompts in separate files and the missing-file check need the folder upload.</p>
@@ -202,14 +222,17 @@ export default function FlowDoctorPage() {
                   <Label htmlFor="flow-id" className="text-xs uppercase tracking-wide text-muted-foreground">
                     Deployed flow ID
                   </Label>
-                  <Input id="flow-id" placeholder="180e22fa-…" className="bg-black/20 font-mono text-xs" value={flowId} onChange={(e) => setFlowId(e.target.value)} disabled={isLoading} />
+                  <Input id="flow-id" placeholder="180e22fa-…" className="bg-black/20 font-mono text-xs" value={flowId} onChange={(e) => { clearResult(); setFlowId(e.target.value) }} disabled={isLoading} />
                 </div>
                 <Textarea
                   aria-label="Test cases (JSON)"
                   placeholder='[{ "input": { … }, "expect": [{ "path": "answer", "match": "contains", "value": "…" }] }]'
                   className="min-h-[96px] max-h-[220px] resize-y overflow-y-auto font-mono text-xs [field-sizing:fixed] bg-black/20"
                   value={testsText}
-                  onChange={(e) => setTestsText(e.target.value)}
+                  onChange={(e) => {
+                    clearResult()
+                    setTestsText(e.target.value)
+                  }}
                   disabled={isLoading}
                 />
                 {hasTests && !flowId.trim() && <p className="text-xs text-muted-foreground">Tests run once you add the ID of the deployed flow.</p>}
@@ -248,7 +271,7 @@ export default function FlowDoctorPage() {
         <section className="space-y-4">
           {result ? (
             <>
-              <ReportSummary report={result} />
+              <ReportSummary report={result} testsSkipped={testsSkipped} />
               <FindingsList findings={result.audit.findings} />
               <TestResults tests={result.tests} />
             </>

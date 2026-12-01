@@ -8,7 +8,7 @@ import { overallStatus, reportToMarkdown } from "@/lib/eval"
 import { countsLine, plural, reportFileName } from "@/lib/format"
 import type { DoctorReport } from "@/lib/types"
 
-export function ReportSummary({ report }: { report: DoctorReport }) {
+export function ReportSummary({ report, testsSkipped = false }: { report: DoctorReport; testsSkipped?: boolean }) {
   const [copied, setCopied] = useState(false)
   const status = overallStatus(report)
   const { audit, tests } = report
@@ -57,6 +57,7 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
               {audit.flow.name || "Unnamed flow"} · {plural(audit.flow.nodes, "step")} · {plural(audit.flow.edges, "connection")}
             </p>
           )}
+          {testsSkipped && <p className="mt-2 text-sm text-muted-foreground">Tests not run: add the deployed flow ID to run them.</p>}
           {tests.length > 0 && (
             <p className={cn("mt-2 text-sm font-medium", testsPassed === tests.length ? "text-emerald-400" : "text-rose-400")}>
               Tests: {testsPassed} of {tests.length} passed
