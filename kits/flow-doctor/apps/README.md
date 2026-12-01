@@ -1,8 +1,8 @@
-# Agent Red-Team Harness — App
+# Flow Doctor — App
 
-Next.js front end for the **Agent Red-Team Harness** kit. It calls two Lamatic flows
-(`run-target` and `judge`) to fire a curated attack battery at a system prompt and
-render a pass/fail security gate.
+Next.js front end for the **Flow Doctor** kit. It sends an exported flow to the `flow-doctor-audit`
+flow, optionally runs your test cases through your own deployed flow and the `flow-doctor-check`
+flow, and shows one PASS/FAIL report with the fix for each problem.
 
 See the [kit README](../README.md) for the full overview.
 
@@ -18,18 +18,18 @@ npm run dev                  # http://localhost:3000
 
 | Variable | Source |
 |----------|--------|
-| `RUN_TARGET_FLOW` | Deployed `run-target` flow ID (Lamatic Studio) |
-| `JUDGE_FLOW` | Deployed `judge` flow ID |
+| `FLOW_DOCTOR_AUDIT` | Deployed `flow-doctor-audit` flow ID (Lamatic Studio) |
+| `FLOW_DOCTOR_CHECK` | Deployed `flow-doctor-check` flow ID |
 | `LAMATIC_API_URL` | Studio → Settings / API |
 | `LAMATIC_PROJECT_ID` | Studio → Project settings |
 | `LAMATIC_API_KEY` | Studio → API Keys |
 
+Tests call the flow you are checking with the same API key, so that flow must be deployed in the same project.
+
 ## Structure
 
-- `actions/orchestrate.ts` — server action: per-attack `run-target` → `judge` loop, aggregation, gate
-- `lib/lamatic-client.ts` — Lamatic SDK client + flow IDs from env
-- `lib/eval.ts` — judge-output parsing, HTML decode, gate computation (with per-category breakdown), bounded concurrency
-- `lib/attacks.ts` — the curated attack library + sample weak/hardened system prompts
-- `lib/types.ts` — shared data contracts
-- `components/security-scorecard.tsx`, `components/attack-results-table.tsx` — results UI
-- `app/page.tsx` — the harness UI
+- `actions/orchestrate.ts` — server action: audit flow, then per-test target flow → check flow
+- `lib/envelope.ts` — turns an uploaded export folder into the audit input
+- `lib/examples.ts` — bundled broken/fixed example (generated from `../tests/fixtures`)
+- `lib/eval.ts` — output parsing, overall verdict, Markdown report
+- `lib/lamatic-client.ts` — Lamatic SDK client from env

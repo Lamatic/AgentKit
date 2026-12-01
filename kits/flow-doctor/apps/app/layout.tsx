@@ -7,8 +7,8 @@ const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  title: 'Agent Red-Team Harness',
-  description: 'Fire a curated jailbreak/injection attack battery at a system prompt and get a pass/fail guardrail gate.',
+  title: 'Flow Doctor',
+  description: 'Catch the Lamatic flow bugs that still test green: wiring checks plus answer checks.',
 }
 
 export default function RootLayout({

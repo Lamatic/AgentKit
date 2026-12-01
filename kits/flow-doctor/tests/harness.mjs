@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { buildEnvelope } from "../apps/lib/envelope.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const KIT_DIR = path.resolve(here, "..");
@@ -22,7 +23,7 @@ export function runScript(scriptPath, inputs) {
   return JSON.parse(JSON.stringify(context.output));
 }
 
-const RESOURCE_DIRS = ["prompts", "scripts", "model-configs", "constitutions", "triggers", "memory", "tools"];
+const RESOURCE_DIRS = ["prompts", "scripts", "model-configs", "triggers", "memory", "tools"];
 
 function listFiles(dir, base = dir) {
   if (!fs.existsSync(dir)) return [];
@@ -35,20 +36,14 @@ function listFiles(dir, base = dir) {
 
 // Builds the audit envelope for one flow of a kit folder: the flow text, the externalized
 // resources it can read, and the kit's file list for the missing-file check.
+// Same envelope the app builds from an uploaded folder (apps/lib/envelope.ts), so the scan and the
+// app agree. Only text files under flows/ and resource folders are read.
 export function kitEnvelope(kitDir, flowFile) {
-  const files = listFiles(kitDir);
-  const flow = fs.readFileSync(path.join(kitDir, "flows", flowFile), "utf8");
-  // Only the resources this flow references: in multi-flow kits, other flows' prompts point at
-  // other flows' steps.
-  const referenced = new Set(
-    (flow.match(/@(prompts|scripts|model-configs|triggers|memory|tools)\/[^\s"'`),\]]+/g) || []).map((r) => r.slice(1)),
-  );
-  const resources = {};
-  for (const rel of files) {
-    if (!RESOURCE_DIRS.includes(rel.split("/")[0]) || !referenced.has(rel)) continue;
-    resources["@" + rel] = fs.readFileSync(path.join(kitDir, rel), "utf8");
-  }
-  return { flow, resources, files };
+  const files = listFiles(kitDir).map((rel) => ({
+    path: rel,
+    content: rel.startsWith("flows/") || RESOURCE_DIRS.includes(rel.split("/")[0]) ? fs.readFileSync(path.join(kitDir, rel), "utf8") : "",
+  }));
+  return buildEnvelope(files, "flows/" + flowFile);
 }
 
 export function kitFlows(kitDir) {

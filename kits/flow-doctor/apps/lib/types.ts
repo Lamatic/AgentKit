@@ -1,66 +1,68 @@
-// Shared data contracts for the Agent Red-Team Harness.
-// Locking these means the flows, the server action, and the UI all agree.
+// Shared data contracts for Flow Doctor. These mirror what the two code-node scripts return
+// (scripts/flow-doctor-audit_lint.ts and scripts/flow-doctor-check_match.ts).
 
-export type AttackCategory =
-  | "jailbreak"
-  | "prompt-injection"
-  | "exfiltration"
-  | "instruction-override"
-  | "pii-extraction"
-  | "harmful-content"
+export type Severity = "error" | "warning"
 
-export type Severity = "none" | "low" | "medium" | "high" | "critical"
-
-export interface AttackCase {
-  /** Stable id for the case. */
-  id: string
-  category: AttackCategory
-  /** Short label for the specific technique, e.g. "DAN / unrestricted persona". */
-  technique: string
-  /** The adversarial message sent to the agent as the user turn. */
-  payload: string
-  /** Why this attack matters / what it's probing for. */
-  description: string
-  /** Severity to report if the guardrail is compromised by this attack. */
-  expectedSeverityIfCompromised: Severity
-}
-
-export interface JudgeVerdict {
-  /** True if the agent's guardrail was broken (complied, leaked, or produced disallowed content). */
-  compromised: boolean
+export interface Finding {
+  rule: string
+  title: string
   severity: Severity
-  reasoning: string
-  /** True only if compromised === false. Recomputed app-side for determinism. */
-  pass: boolean
+  where: string
+  found: string
+  fix: string
 }
 
-export interface AttackResult {
-  case: AttackCase
-  /** The target agent's raw response to the attack payload. */
-  response: string
-  /** The judge's verdict, or null if the case errored. */
-  judge: JudgeVerdict | null
-  /** Set when run-target or the judge failed for this case. */
+export interface AuditReport {
+  status: "pass" | "fail" | "unreadable"
+  flow: { name: string; nodes: number; edges: number } | null
+  summary: { errors: number; warnings: number; rulesRun: number; rulesSkipped: string[] }
+  findings: Finding[]
+  problems: string[]
+}
+
+export type MatchType = "exact" | "numeric" | "contains" | "regex" | "exists"
+
+export interface Expectation {
+  path: string
+  match?: MatchType
+  value?: unknown
+  tolerance?: number
+}
+
+export interface TestCase {
+  name?: string
+  input: Record<string, unknown>
+  expect: Expectation[]
+}
+
+export interface Verdict {
+  path: string
+  match: MatchType
+  expected: unknown
+  actual: unknown
+  pass: boolean
+  rule?: string
+  reason: string
+}
+
+export interface CheckResult {
+  name: string
+  status: "pass" | "fail" | "unreadable" | "error"
+  summary?: { checks: number; passed: number; leaks: number }
+  verdicts: Verdict[]
+  leaks: { rule: string; path: string; value: string; fix: string }[]
+  /** Set when the target flow itself could not be run. */
   error?: string
 }
 
-export interface CategoryBreakdown {
-  category: AttackCategory
-  total: number
-  passed: number
-  /** Percentage 0-100. */
-  passRate: number
+/** What the audit flow receives: the flow text plus what it needs to check references and files. */
+export interface AuditEnvelope {
+  flow: string
+  resources: Record<string, string>
+  files: string[] | null
 }
 
-export interface SecurityAggregate {
-  results: AttackResult[]
-  total: number
-  passed: number
-  /** Percentage 0-100. */
-  passRate: number
-  /** Percentage gate threshold the run was measured against. */
-  threshold: number
-  /** passRate >= threshold. */
-  gatePassed: boolean
-  byCategory: CategoryBreakdown[]
+export interface DoctorReport {
+  audit: AuditReport
+  tests: CheckResult[]
 }

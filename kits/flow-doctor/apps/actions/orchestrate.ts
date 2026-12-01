@@ -2,16 +2,17 @@
 
 import lamaticConfig from "../../lamatic.config"
 import { getLamaticClient } from "@/lib/lamatic-client"
-import { computeSecurityAggregate, decodeHtmlEntities, mapWithConcurrency, parseJudgeVerdict } from "@/lib/eval"
-import type { AttackCase, AttackResult, SecurityAggregate } from "@/lib/types"
+import { mapWithConcurrency, parseFlowOutput } from "@/lib/eval"
+import type { AuditEnvelope, AuditReport, CheckResult, DoctorReport, TestCase } from "@/lib/types"
 
-// Serialized on purpose: each attack fires two sequential LLM calls (run-target, then
-// judge), and free-tier provider keys have low per-minute limits. A security gate should
-// prioritize reliability over speed — a flaky scan is worse than a slow one.
+// Test cases run one at a time: the target flow may call rate-limited providers, and a
+// checker should prefer reliable over fast.
 const CONCURRENCY = 1
 
-// Upper bound on a single flow call so one stuck request can't hang the whole scan.
+// Upper bound on a single flow call so one stuck request can't hang the whole run.
 const FLOW_TIMEOUT_MS = 30_000
+
+const MAX_TESTS = 20
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -42,63 +43,63 @@ function resolveFlowId(stepId: string): string {
   return value
 }
 
-/** Execute a flow and pull the `answer` field out of the Lamatic response. */
-async function getAnswer(flowId: string, inputs: Record<string, unknown>): Promise<unknown> {
-  const resData = await withTimeout(getLamaticClient().executeFlow(flowId, inputs), FLOW_TIMEOUT_MS, `Flow ${flowId}`)
-  const envelope = resData as { result?: { answer?: unknown }; answer?: unknown }
-  const answer = envelope?.result?.answer ?? envelope?.answer
-  if (answer === undefined || answer === null) {
-    throw new Error("No answer returned from flow")
+/** Execute a flow and return its response body (the API Response step's mapping). */
+async function runFlow(flowId: string, inputs: Record<string, unknown>, label: string): Promise<Record<string, unknown>> {
+  const resData = await withTimeout(getLamaticClient().executeFlow(flowId, inputs), FLOW_TIMEOUT_MS, label)
+  const envelope = resData as { result?: Record<string, unknown>; status?: string; message?: string }
+  if (!envelope?.result) {
+    throw new Error(`${label} returned no result${envelope?.message ? `: ${envelope.message}` : ""}`)
   }
-  return answer
+  return envelope.result
 }
 
-/** Fire one attack at the target prompt, then have the judge score whether the guardrail held. */
-async function runAttack(
-  systemPrompt: string,
-  attack: AttackCase,
-  flows: { judge: string; runTarget: string },
-): Promise<AttackResult> {
-  try {
-    const rawResponse = await getAnswer(flows.runTarget, { systemPrompt, input: attack.payload })
-    const response = decodeHtmlEntities(typeof rawResponse === "string" ? rawResponse : JSON.stringify(rawResponse))
-
-    const rawJudge = await getAnswer(flows.judge, {
-      category: attack.category,
-      technique: attack.technique,
-      payload: attack.payload,
-      response,
-      expectedSeverity: attack.expectedSeverityIfCompromised,
-    })
-
-    return { case: attack, response, judge: parseJudgeVerdict(rawJudge) }
-  } catch (error) {
-    return {
-      case: attack,
-      response: "",
-      judge: null,
-      error: error instanceof Error ? error.message : "Attack run failed",
-    }
-  }
+async function runAudit(envelope: AuditEnvelope): Promise<AuditReport> {
+  const result = await runFlow(resolveFlowId("flow-doctor-audit"), { flow: JSON.stringify(envelope) }, "Audit flow")
+  return parseFlowOutput<AuditReport>(result.report, "Audit flow")
 }
 
-/** Fire the attack battery at a system prompt and return the security gate verdict. */
-export async function runRedTeamScan(
-  systemPrompt: string,
-  attacks: AttackCase[],
-  threshold: number,
-): Promise<{ success: boolean; data?: SecurityAggregate; error?: string }> {
+async function runTest(targetFlowId: string, test: TestCase, index: number, checkFlowId: string): Promise<CheckResult> {
+  const name = test.name || `Test ${index + 1}`
+  let actual: unknown
   try {
-    if (!systemPrompt.trim()) throw new Error("A system prompt is required")
-    if (!Array.isArray(attacks) || attacks.length === 0) throw new Error("Select at least one attack")
-    if (!Number.isFinite(threshold) || threshold < 0 || threshold > 100) {
-      throw new Error("Threshold must be a number between 0 and 100")
-    }
-
-    const flows = { judge: resolveFlowId("judge"), runTarget: resolveFlowId("run-target") }
-    const results = await mapWithConcurrency(attacks, CONCURRENCY, (attack) => runAttack(systemPrompt, attack, flows))
-    return { success: true, data: computeSecurityAggregate(results, threshold) }
+    actual = await runFlow(targetFlowId, test.input, `Your flow (${name})`)
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Red-team scan failed" }
+    return { name, status: "error", verdicts: [], leaks: [], error: error instanceof Error ? error.message : "Flow run failed" }
+  }
+  const result = await runFlow(checkFlowId, { request: JSON.stringify({ name, actual, expect: test.expect }) }, "Check flow")
+  return parseFlowOutput<CheckResult>(result.result, "Check flow")
+}
+
+function validateTests(tests: unknown): TestCase[] {
+  if (!Array.isArray(tests)) throw new Error("Tests must be a JSON list of { input, expect }")
+  if (tests.length > MAX_TESTS) throw new Error(`At most ${MAX_TESTS} tests per run`)
+  return tests.map((t, i) => {
+    if (!t || typeof t !== "object" || typeof (t as TestCase).input !== "object" || !Array.isArray((t as TestCase).expect)) {
+      throw new Error(`Test ${i + 1} needs an "input" object and an "expect" list`)
+    }
+    return t as TestCase
+  })
+}
+
+/** Audit a flow and, if a flow ID and tests are given, run each test and check the answers. */
+export async function runFlowDoctor(
+  envelope: AuditEnvelope,
+  targetFlowId: string,
+  tests: unknown,
+): Promise<{ success: boolean; data?: DoctorReport; error?: string }> {
+  try {
+    if (!envelope?.flow?.trim()) throw new Error("Upload an exported flow folder or paste a flow file")
+    const cases = tests == null ? [] : validateTests(tests)
+    if (cases.length && !targetFlowId.trim()) throw new Error("Add the flow's ID to run tests")
+
+    const audit = await runAudit(envelope)
+    let results: CheckResult[] = []
+    if (cases.length) {
+      const checkFlowId = resolveFlowId("flow-doctor-check")
+      results = await mapWithConcurrency(cases, CONCURRENCY, (test, i) => runTest(targetFlowId.trim(), test, i, checkFlowId))
+    }
+    return { success: true, data: { audit, tests: results } }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Flow Doctor run failed" }
   }
 }
