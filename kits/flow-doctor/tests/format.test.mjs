@@ -2,7 +2,7 @@
 // Run: node --test "tests/*.test.mjs"
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plural, countsLine, reportFileName, testLines, lineParts, flowRunError, summaryLine, shortId } from "../apps/lib/format.ts";
+import { plural, countsLine, reportFileName, testLines, lineParts, flowRunError, summaryLine, shortId, TESTS_SKIPPED } from "../apps/lib/format.ts";
 
 const audit = (status, errors = 0, warnings = 0, rulesRun = 9) => ({
   status,
@@ -79,4 +79,8 @@ test("the card names why it failed when the audit passed but tests did not", () 
 test("flow IDs are shortened for the header", () => {
   assert.equal(shortId("180e22fa-a150-4572-8c93-768376475d18"), "180e22fa…");
   assert.equal(shortId("abc"), "abc");
+});
+
+test("skipped tests are explained the same way on the card and in the report", () => {
+  assert.equal(TESTS_SKIPPED, "Tests not run: add the deployed flow ID to run them.");
 });

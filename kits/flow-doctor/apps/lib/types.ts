@@ -67,4 +67,6 @@ export interface DoctorReport {
   tests: CheckResult[]
   /** The deployed flow the tests ran against, when tests ran. */
   targetFlowId?: string
+  /** Tests were given but not run, because no flow ID was entered. */
+  testsSkipped?: boolean
 }

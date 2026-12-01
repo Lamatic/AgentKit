@@ -6,6 +6,9 @@ interface Counted {
   summary: { errors: number; warnings: number; rulesRun: number }
 }
 
+/** Shown on the card and in the report when tests were given without a flow ID. */
+export const TESTS_SKIPPED = "Tests not run: add the deployed flow ID to run them."
+
 /** "1 error", "2 errors". */
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`

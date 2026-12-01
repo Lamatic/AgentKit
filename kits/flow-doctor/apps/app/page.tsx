@@ -31,7 +31,6 @@ export default function FlowDoctorPage() {
   const [testsText, setTestsText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [result, setResult] = useState<DoctorReport | null>(null)
-  const [testsSkipped, setTestsSkipped] = useState(false)
   const [runError, setRunError] = useState("")
 
   const flows = useMemo(() => listFlows(files), [files])
@@ -84,8 +83,7 @@ export default function FlowDoctorPage() {
     try {
       const res = await runFlowDoctor(envelope, flowId, tests)
       if (res.success && res.data) {
-        setResult(res.data)
-        setTestsSkipped(hasTests && !flowId.trim())
+        setResult(hasTests && !flowId.trim() ? { ...res.data, testsSkipped: true } : res.data)
       } else setRunError(res.error || "Flow Doctor run failed.")
     } catch (e) {
       setRunError(e instanceof Error ? e.message : "Flow Doctor run failed.")
@@ -271,7 +269,7 @@ export default function FlowDoctorPage() {
         <section className="space-y-4">
           {result ? (
             <>
-              <ReportSummary report={result} testsSkipped={testsSkipped} />
+              <ReportSummary report={result} />
               <FindingsList findings={result.audit.findings} />
               <TestResults tests={result.tests} targetFlowId={result.targetFlowId} />
             </>

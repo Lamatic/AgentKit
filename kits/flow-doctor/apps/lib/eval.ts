@@ -2,7 +2,7 @@
 // (no React, no server-only APIs).
 
 import type { AuditReport, CheckResult, DoctorReport } from "@/lib/types"
-import { countsLine, lineParts, plural, testLines } from "@/lib/format"
+import { countsLine, lineParts, plural, testLines, TESTS_SKIPPED } from "@/lib/format"
 
 /** Decode the HTML entities Lamatic sometimes emits (e.g. &#039; -> '). */
 export function decodeHtmlEntities(input: string): string {
@@ -91,6 +91,7 @@ function testMarkdown(t: CheckResult): string[] {
 
 export function reportToMarkdown(report: DoctorReport): string {
   const lines = [`# Flow Doctor report — ${overallStatus(report).toUpperCase()}`, "", ...auditMarkdown(report.audit)]
+  if (report.testsSkipped) lines.push("", `## Tests — ${TESTS_SKIPPED}`)
   if (report.tests.length) {
     const passed = report.tests.filter((t) => t.status === "pass").length
     const target = report.targetFlowId ? ` · flow ${report.targetFlowId}` : ""
