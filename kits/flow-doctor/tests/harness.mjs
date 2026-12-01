@@ -22,10 +22,16 @@ function readFlow(file) {
   return { nodes: grab("nodes"), edges: grab("edges") };
 }
 
-function runCode(file, workflow) {
-  const src = fs.readFileSync(file, "utf8");
-  if (src.includes("{" + "{")) throw new Error(`${path.basename(file)} uses a template reference; read inputs through workflow`);
-  const context = vm.createContext({ output: undefined, console, workflow: JSON.parse(JSON.stringify(workflow)) });
+// Imitates a deployed Lamatic code step (verified 2026-12-01): `workflow` holds the trigger plus only
+// the steps the code mentions in {{ }}, and each mention is filled in with its value as JSON.
+function runCode(file, workflow, triggerId) {
+  const resolve = (id, rest) => rest.split(".").filter(Boolean).reduce((v, k) => (v == null ? v : v[k]), workflow[id] && workflow[id].output);
+  const visible = { [triggerId]: workflow[triggerId] };
+  const src = fs.readFileSync(file, "utf8").replace(/\{\{\s*([A-Za-z_]\w*)\.output((?:\.[A-Za-z_]\w*)*)\s*\}\}/g, (_, id, rest) => {
+    if (workflow[id]) visible[id] = workflow[id];
+    return JSON.stringify(resolve(id, rest) ?? null);
+  });
+  const context = vm.createContext({ output: undefined, console, workflow: JSON.parse(JSON.stringify(visible)) });
   vm.runInContext(src, context, { filename: path.basename(file), timeout: 10000 });
   return JSON.parse(JSON.stringify(context.output ?? null));
 }
@@ -50,7 +56,7 @@ export function runFlow(flowFile, inputs) {
   for (let edge = next(trigger.id); edge; edge = next(edge.target)) {
     const node = byId[edge.target];
     if (node.data.nodeId === "codeNode") {
-      workflow[node.id] = { output: runCode(path.join(KIT_DIR, node.data.values.code.replace(/^@/, "")), workflow) };
+      workflow[node.id] = { output: runCode(path.join(KIT_DIR, node.data.values.code.replace(/^@/, "")), workflow, trigger.id) };
     } else if (node.data.nodeId === "graphqlResponseNode") {
       return applyMapping(node.data.values.outputMapping, workflow);
     }

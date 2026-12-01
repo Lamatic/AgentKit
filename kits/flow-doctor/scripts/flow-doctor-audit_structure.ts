@@ -151,4 +151,10 @@ function report(flow, findings, errors, skipped) {
   };
 }
 
+// A deployed Lamatic code step only receives the outputs of steps its code mentions in double
+// braces. These mentions name small fields on purpose, so the filled-in code stays small; the
+// full outputs are then read through `workflow`.
+const parseProblems = {{codeNode_620.output.problems}};
+const referenceCount = {{codeNode_874.output.count}};
+
 output = structureAudit(workflow.codeNode_620.output, ((workflow.codeNode_874 && workflow.codeNode_874.output) || {}).findings || []);

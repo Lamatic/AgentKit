@@ -108,12 +108,15 @@ test("self-check: Flow Doctor's own flows lint clean", () => {
   }
 });
 
-test("code-step scripts read inputs through workflow and fit Lamatic's code-size cap", () => {
+test("code-step scripts fit Lamatic's code-size cap and mention only small fields", () => {
   // Lamatic rejects a code step over ~10 KB of code ("Code payload too large"; measured 2026-11-30:
-  // 10,000 chars ran, 12,500 did not). Template references would also be substituted into the code.
+  // 10,000 chars ran, 12,500 did not). Deployed steps only see steps mentioned in {{ }}, so later steps
+  // mention a small field of each earlier step; a whole-output mention would paste the full report in.
   for (const file of SCRIPT_FILES) {
     const src = fs.readFileSync(file, "utf8");
-    assert.ok(!src.includes("{" + "{"), `${path.basename(file)} contains a template reference`);
     assert.ok(src.length <= 9500, `${path.basename(file)} is ${src.length} chars (cap 9,500)`);
+    for (const m of src.match(/\{\{[^}]*\}\}/g) || []) {
+      assert.match(m, /^\{\{\s*\w+\.output\.(problems|count)\s*\}\}$/, `${path.basename(file)}: ${m}`);
+    }
   }
 });

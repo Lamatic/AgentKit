@@ -121,7 +121,7 @@ function checkReferences(text, where, isCode, nodeIds, nodeNames, add) {
 function findReferenceProblems(flow) {
   const findings = [];
   const add = (rule, severity, where, found, fix) => findings.push({ rule, title: TITLES[rule], severity, where, found, fix });
-  if (!flow || flow.problems.length) return { findings };
+  if (!flow || flow.problems.length) return { findings, count: 0 };
   const nodes = flow.nodes;
   const resources = flow.resources;
   const nodeIds = new Set(nodes.map((n) => n && n.id).filter(Boolean));
@@ -149,7 +149,12 @@ function findReferenceProblems(flow) {
     const isCode = /^@?scripts\//.test(key);
     checkReferences(text, key.replace(/^@?/, "@"), isCode, nodeIds, nodeNames, add);
   }
-  return { findings };
+  return { findings, count: findings.length };
 }
+
+// A deployed Lamatic code step only receives the outputs of steps its code mentions in double
+// braces. These mentions name small fields on purpose, so the filled-in code stays small; the
+// full outputs are then read through `workflow`.
+const parseProblems = {{codeNode_620.output.problems}};
 
 output = findReferenceProblems(workflow.codeNode_620.output);
