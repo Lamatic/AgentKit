@@ -91,7 +91,7 @@ function testMarkdown(t: CheckResult): string[] {
 
 export function reportToMarkdown(report: DoctorReport): string {
   const lines = [`# Flow Doctor report — ${overallStatus(report).toUpperCase()}`, "", ...auditMarkdown(report.audit)]
-  if (report.testsSkipped) lines.push("", `## Tests — ${TESTS_SKIPPED}`)
+  if (report.testsSkipped) lines.push("", "## Tests", "", TESTS_SKIPPED)
   if (report.tests.length) {
     const passed = report.tests.filter((t) => t.status === "pass").length
     const target = report.targetFlowId ? ` · flow ${report.targetFlowId}` : ""
