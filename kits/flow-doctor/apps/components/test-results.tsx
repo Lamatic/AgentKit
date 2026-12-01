@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, XCircle } from "lucide-react"
+import { Check, CheckCircle2, X, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { lineParts, shortId, testLines } from "@/lib/format"
 import type { CheckResult } from "@/lib/types"
@@ -34,7 +34,7 @@ export function TestResults({ tests, targetFlowId }: { tests: CheckResult[]; tar
                   const p = lineParts(l)
                   return (
                     <li key={j} className="grid grid-cols-[16px_1fr] gap-x-2 gap-y-1 text-sm">
-                      <span className={cn("font-mono text-xs leading-5", l.pass ? "text-pass" : "text-fail")}>{l.pass ? "✓" : "✗"}</span>
+                      <span className={cn("pt-0.5", l.pass ? "text-pass" : "text-fail")}>{l.pass ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <X className="h-4 w-4" strokeWidth={2.5} />}<span className="sr-only">{l.pass ? "passed" : "failed"}</span></span>
                       <div className="min-w-0 space-y-1">
                         <div>
                           <code className="font-mono text-xs">{l.path}</code>

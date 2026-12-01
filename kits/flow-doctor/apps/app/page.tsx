@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, type ChangeEvent } from "react"
-import { Activity, AlertCircle, FolderOpen, Loader2, Play, Sparkles } from "lucide-react"
+import { AlertCircle, FlaskConical, FolderOpen, Loader2, Play } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
@@ -216,11 +216,11 @@ export default function FlowDoctorPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => loadExample("broken")} disabled={isLoading} className="gap-1.5 border-border bg-card text-xs text-muted-foreground hover:text-foreground">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <FlaskConical className="h-3.5 w-3.5" />
                   Load broken example
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => loadExample("fixed")} disabled={isLoading} className="gap-1.5 border-border bg-card text-xs text-muted-foreground hover:text-foreground">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <FlaskConical className="h-3.5 w-3.5" />
                   Load fixed example
                 </Button>
               </div>
@@ -299,8 +299,8 @@ export default function FlowDoctorPage() {
           ) : (
             <div className="flex min-h-[460px] items-center justify-center rounded-2xl border border-dashed border-border bg-card/60">
               <div className="max-w-sm px-6 text-center">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-muted">
-                  {isLoading ? <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" /> : <Activity className="h-7 w-7 text-muted-foreground" />}
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center">
+                  {isLoading ? <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" /> : <LogoMark size={48} />}
                 </div>
                 <p className="font-medium">{isLoading ? "Checking…" : "No checks yet"}</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
