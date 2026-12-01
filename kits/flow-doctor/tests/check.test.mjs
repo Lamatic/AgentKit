@@ -13,6 +13,7 @@ test("broken word-count output: FAIL with literal-path evidence", () => {
   const r = check({ actual: { word_count: "workflow.codeNode_1.output.word_count", char_count: 50 }, expect: WORD_COUNT });
   assert.equal(r.status, "fail");
   assert.equal(r.verdicts[0].rule, "FD-RUN-1");
+  assert.equal(r.verdicts[0].reason, "Returned workflow.codeNode_1.output.word_count instead of its value.");
   assert.equal(r.verdicts[1].pass, true);
   assert.deepEqual(r.leaks.map((l) => l.path), ["word_count"]);
 });

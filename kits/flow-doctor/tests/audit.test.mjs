@@ -98,6 +98,7 @@ test("unreadable input says so instead of passing", () => {
   assert.equal(audit("").status, "unreadable");
   assert.equal(audit("hello world").status, "unreadable");
   assert.equal(audit("export const nodes = [ { broken ").status, "unreadable");
+  assert.equal(audit("hello world").summary.rulesRun, 0, "no rules ran on an unreadable flow");
 });
 
 test("self-check: Flow Doctor's own flows lint clean", () => {

@@ -58,7 +58,7 @@ function checkOne(actual, exp) {
     return Object.assign(base, { pass: false, reason: "No value at this path." });
   }
   if (typeof got === "string" && literalPath(got)) {
-    return Object.assign(base, { pass: false, rule: "FD-RUN-1", reason: "Returned the variable name instead of its value." });
+    return Object.assign(base, { pass: false, rule: "FD-RUN-1", reason: "Returned " + got + " instead of its value." });
   }
   let pass = false;
   let reason = "";

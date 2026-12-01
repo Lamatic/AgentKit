@@ -145,7 +145,7 @@ function report(flow, findings, errors, skipped) {
   return {
     status: errors.length ? "unreadable" : errorsCount ? "fail" : "pass",
     flow,
-    summary: { errors: errorsCount, warnings, rulesRun: Object.keys(RULES).length - skipped.length, rulesSkipped: skipped },
+    summary: { errors: errorsCount, warnings, rulesRun: errors.length ? 0 : Object.keys(RULES).length - skipped.length, rulesSkipped: skipped },
     findings,
     problems: errors
   };
