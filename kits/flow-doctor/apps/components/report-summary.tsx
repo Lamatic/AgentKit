@@ -5,6 +5,7 @@ import { CheckCircle2, ClipboardCopy, Download, FileWarning, XCircle } from "luc
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { overallStatus, reportToMarkdown } from "@/lib/eval"
+import { countsLine, plural, reportFileName } from "@/lib/format"
 import type { DoctorReport } from "@/lib/types"
 
 export function ReportSummary({ report }: { report: DoctorReport }) {
@@ -24,7 +25,7 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
     const url = URL.createObjectURL(new Blob([reportToMarkdown(report)], { type: "text/markdown" }))
     const a = document.createElement("a")
     a.href = url
-    a.download = `flow-doctor-${(audit.flow?.name || "report").replace(/[^\w-]+/g, "-").toLowerCase()}.md`
+    a.download = reportFileName(audit.flow?.name || "")
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -48,12 +49,12 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
             {status === "unreadable"
               ? audit.problems.join(" ")
               : passed && audit.findings.length === 0
-                ? `No problems found · ${audit.summary.rulesRun} rules run`
-                : `${audit.summary.errors} errors · ${audit.summary.warnings} warnings · ${audit.summary.rulesRun} rules run`}
+                ? `No problems found · ${audit.summary.rulesRun} ${audit.summary.rulesRun === 1 ? "rule" : "rules"} run`
+                : countsLine(audit)}
           </p>
           {audit.flow && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {audit.flow.name || "Unnamed flow"} · {audit.flow.nodes} steps · {audit.flow.edges} connections
+              {audit.flow.name || "Unnamed flow"} · {plural(audit.flow.nodes, "step")} · {plural(audit.flow.edges, "connection")}
             </p>
           )}
           {tests.length > 0 && (

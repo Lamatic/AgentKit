@@ -2,6 +2,7 @@
 // (no React, no server-only APIs).
 
 import type { AuditReport, CheckResult, DoctorReport } from "@/lib/types"
+import { countsLine, plural } from "@/lib/format"
 
 /** Decode the HTML entities Lamatic sometimes emits (e.g. &#039; -> '). */
 export function decodeHtmlEntities(input: string): string {
@@ -66,8 +67,9 @@ const fence = (s: string) => "`" + s.replace(/`/g, "'") + "`"
 
 function auditMarkdown(audit: AuditReport): string[] {
   const lines = [`## Audit — ${audit.status.toUpperCase()}`, ""]
-  if (audit.flow) lines.push(`Flow: ${audit.flow.name || "(unnamed)"} · ${audit.flow.nodes} steps · ${audit.flow.edges} connections`, "")
-  lines.push(`${audit.summary.errors} errors · ${audit.summary.warnings} warnings · ${audit.summary.rulesRun} rules run`, "")
+  if (audit.flow) lines.push(`Flow: ${audit.flow.name || "(unnamed)"} · ${plural(audit.flow.nodes, "step")} · ${plural(audit.flow.edges, "connection")}`, "")
+  const counts = countsLine(audit)
+  if (counts) lines.push(counts, "")
   for (const p of audit.problems) lines.push(`- ${p}`)
   for (const f of audit.findings) {
     lines.push(`- **${f.severity === "error" ? "✗" : "⚠"} ${f.rule} — ${f.title}** (${f.where})`, `  - Found: ${fence(f.found)}`, `  - Fix: ${f.fix}`)
