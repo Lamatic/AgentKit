@@ -205,12 +205,12 @@ export default function FlowDoctorPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => loadExample("broken")} disabled={isLoading} className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => loadExample("broken")} disabled={isLoading} className="gap-1.5 border-white/10 bg-white/[0.02] text-xs text-muted-foreground hover:text-foreground">
                   <Sparkles className="h-3.5 w-3.5" />
                   Load broken example
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => loadExample("fixed")} disabled={isLoading} className="gap-1.5 text-muted-foreground hover:text-foreground">
+                <Button type="button" variant="outline" size="sm" onClick={() => loadExample("fixed")} disabled={isLoading} className="gap-1.5 border-white/10 bg-white/[0.02] text-xs text-muted-foreground hover:text-foreground">
                   <Sparkles className="h-3.5 w-3.5" />
                   Load fixed example
                 </Button>
@@ -228,7 +228,7 @@ export default function FlowDoctorPage() {
                 <Textarea
                   aria-label="Test cases (JSON)"
                   placeholder='[{ "input": { … }, "expect": [{ "path": "answer", "match": "contains", "value": "…" }] }]'
-                  className="min-h-[96px] max-h-[220px] resize-y overflow-y-auto font-mono text-xs [field-sizing:fixed] bg-black/20"
+                  className="h-[112px] min-h-[96px] max-h-[220px] resize-y overflow-y-auto font-mono text-xs [field-sizing:fixed] bg-black/20"
                   value={testsText}
                   onChange={(e) => {
                     clearResult()
@@ -250,7 +250,7 @@ export default function FlowDoctorPage() {
                 type="button"
                 onClick={onRun}
                 disabled={isLoading || Boolean(blocker)}
-                className="w-full gap-2 bg-gradient-to-r from-teal-500 to-sky-500 text-white shadow-lg shadow-teal-500/20 hover:from-teal-400 hover:to-sky-400"
+                className="w-full gap-2 bg-gradient-to-r from-teal-500 to-sky-500 text-white shadow-lg shadow-teal-500/20 hover:from-teal-400 hover:to-sky-400 disabled:from-white/[0.06] disabled:to-white/[0.06] disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100"
               >
                 {isLoading ? (
                   <>
