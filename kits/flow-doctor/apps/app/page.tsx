@@ -250,7 +250,7 @@ export default function FlowDoctorPage() {
                 type="button"
                 onClick={onRun}
                 disabled={isLoading || Boolean(blocker)}
-                className="w-full gap-2 bg-gradient-to-r from-teal-500 to-sky-500 text-white shadow-lg shadow-teal-500/20 hover:from-teal-400 hover:to-sky-400 disabled:from-white/[0.06] disabled:to-white/[0.06] disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100"
+                className="w-full gap-2 bg-gradient-to-r from-teal-500 to-sky-500 text-white shadow-lg shadow-teal-500/20 hover:from-teal-400 hover:to-sky-400 disabled:bg-none disabled:bg-white/[0.06] disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100"
               >
                 {isLoading ? (
                   <>
