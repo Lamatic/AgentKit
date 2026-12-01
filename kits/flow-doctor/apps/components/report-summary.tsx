@@ -33,16 +33,13 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border p-6",
-        passed
-          ? "border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 to-transparent"
-          : "border-rose-500/25 bg-gradient-to-br from-rose-500/10 to-transparent",
+        "relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm",
       )}
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className={cn("flex items-center gap-2 text-2xl font-bold tracking-tight", passed ? "text-emerald-400" : "text-rose-400")}>
-            {passed ? <CheckCircle2 className="h-6 w-6" /> : status === "unreadable" ? <FileWarning className="h-6 w-6" /> : <XCircle className="h-6 w-6" />}
+          <div className={cn("inline-flex items-center gap-2 rounded-md border-2 border-current px-3 py-1 text-xl font-extrabold tracking-wide", passed ? "text-pass" : status === "unreadable" ? "text-muted-foreground" : "text-fail")}>
+            {passed ? <CheckCircle2 className="h-5 w-5" /> : status === "unreadable" ? <FileWarning className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
             {passed ? "PASS" : status === "unreadable" ? "COULDN'T READ THE FLOW" : "FAIL"}
           </div>
           <div className="flex gap-2">
@@ -90,10 +87,10 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
 }
 
 const TONES = {
-  bad: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-  warn: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  good: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  muted: "border-white/10 bg-white/[0.03] text-foreground",
+  bad: "border-fail/40 bg-fail-soft text-fail",
+  warn: "border-warn/40 bg-warn-soft text-warn",
+  good: "border-pass/40 bg-pass-soft text-pass",
+  muted: "border-border bg-muted text-foreground",
 }
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone: keyof typeof TONES }) {
