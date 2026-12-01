@@ -13,7 +13,7 @@ import { runFlowDoctor } from "@/actions/orchestrate"
 import { buildEnvelope, listFlows, normalizePaths, type KitFile } from "@/lib/envelope"
 import { BROKEN_EXAMPLE, EXAMPLE_TESTS, FIXED_EXAMPLE } from "@/lib/examples"
 import { cn } from "@/lib/utils"
-import { plural } from "@/lib/format"
+import { plural, runBlocker } from "@/lib/format"
 import type { AuditEnvelope, DoctorReport } from "@/lib/types"
 
 type Mode = "upload" | "paste"
@@ -35,7 +35,9 @@ export default function FlowDoctorPage() {
 
   const flows = useMemo(() => listFlows(files), [files])
   const hasTests = testsText.trim().length > 0
-  const ready = mode === "upload" ? Boolean(flowPath) : pasted.trim().length > 0
+  const hasFlow = mode === "upload" ? Boolean(flowPath) : pasted.trim().length > 0
+  const blocker = runBlocker({ hasFlow, flowId, testsText })
+  const runsTests = hasTests && flowId.trim().length > 0
   const exampleTests = JSON.stringify(EXAMPLE_TESTS, null, 2)
 
   // Any change to what would be checked makes the shown result stale, so drop it.
@@ -70,11 +72,12 @@ export default function FlowDoctorPage() {
 
   const onRun = async () => {
     clearResult()
-    let envelope: AuditEnvelope
+    let envelope: AuditEnvelope | null = null
     let tests: unknown = null
     try {
-      envelope = mode === "upload" ? buildEnvelope(files, flowPath) : { flow: pasted, resources: {}, files: null }
-      if (hasTests && flowId.trim()) tests = JSON.parse(testsText)
+      if (hasFlow) envelope = mode === "upload" ? buildEnvelope(files, flowPath) : { flow: pasted, resources: {}, files: null }
+      if (runsTests) tests = JSON.parse(testsText)
+      if (!hasFlow && Array.isArray(tests) && tests.length === 0) throw new Error("Add at least one test case.")
     } catch (e) {
       setRunError(e instanceof SyntaxError ? `Tests aren't valid JSON: ${e.message}` : e instanceof Error ? e.message : String(e))
       return
@@ -220,7 +223,7 @@ export default function FlowDoctorPage() {
                   <Label htmlFor="flow-id" className="text-xs uppercase tracking-wide text-muted-foreground">
                     Deployed flow ID
                   </Label>
-                  <Input id="flow-id" placeholder="180e22fa-…" className="bg-black/20 font-mono text-xs" value={flowId} onChange={(e) => { clearResult(); setFlowId(e.target.value) }} disabled={isLoading} />
+                  <Input id="flow-id" autoComplete="off" placeholder="180e22fa-…" className="bg-black/20 font-mono text-xs" value={flowId} onChange={(e) => { clearResult(); setFlowId(e.target.value) }} disabled={isLoading} />
                 </div>
                 <Textarea
                   aria-label="Test cases (JSON)"
@@ -233,7 +236,7 @@ export default function FlowDoctorPage() {
                   }}
                   disabled={isLoading}
                 />
-                {hasTests && !flowId.trim() && <p className="text-xs text-muted-foreground">Tests run once you add the ID of the deployed flow.</p>}
+                {hasFlow && hasTests && !flowId.trim() && <p className="text-xs text-muted-foreground">Tests run once you add the ID of the deployed flow.</p>}
               </div>
 
               {runError && (
@@ -246,7 +249,7 @@ export default function FlowDoctorPage() {
               <Button
                 type="button"
                 onClick={onRun}
-                disabled={isLoading || !ready}
+                disabled={isLoading || Boolean(blocker)}
                 className="w-full gap-2 bg-gradient-to-r from-teal-500 to-sky-500 text-white shadow-lg shadow-teal-500/20 hover:from-teal-400 hover:to-sky-400"
               >
                 {isLoading ? (
@@ -261,6 +264,7 @@ export default function FlowDoctorPage() {
                   </>
                 )}
               </Button>
+              {blocker && !isLoading && <p className="text-center text-xs text-muted-foreground">{blocker}</p>}
             </div>
           </div>
         </section>
@@ -270,7 +274,7 @@ export default function FlowDoctorPage() {
           {result ? (
             <>
               <ReportSummary report={result} />
-              <FindingsList findings={result.audit.findings} />
+              {result.audit && <FindingsList findings={result.audit.findings} />}
               <TestResults tests={result.tests} targetFlowId={result.targetFlowId} />
             </>
           ) : (
@@ -282,7 +286,11 @@ export default function FlowDoctorPage() {
                 <p className="font-medium">{isLoading ? "Checking…" : "No checks yet"}</p>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {isLoading ? (
-                    hasTests && flowId.trim() ? "Auditing the flow, then running each test through Lamatic — tests run one at a time." : "Auditing the flow…"
+                    !hasFlow
+                      ? "Running each test through Lamatic — tests run one at a time."
+                      : runsTests
+                        ? "Auditing the flow, then running each test through Lamatic — tests run one at a time."
+                        : "Auditing the flow…"
                   ) : (
                     <>
                       Upload an exported flow folder — or click <span className="font-medium text-foreground">Load broken example</span> to watch one fail.

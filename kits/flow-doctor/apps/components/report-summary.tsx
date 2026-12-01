@@ -25,7 +25,7 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
     const url = URL.createObjectURL(new Blob([reportToMarkdown(report)], { type: "text/markdown" }))
     const a = document.createElement("a")
     a.href = url
-    a.download = reportFileName(audit.flow?.name || "")
+    a.download = reportFileName(audit?.flow?.name || "")
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -46,11 +46,11 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
             {passed ? "PASS" : status === "unreadable" ? "COULDN'T READ THE FLOW" : "FAIL"}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {status === "unreadable"
+            {status === "unreadable" && audit
               ? audit.problems.join(" ")
               : summaryLine(report)}
           </p>
-          {audit.flow && (
+          {audit?.flow && (
             <p className="mt-0.5 text-xs text-muted-foreground">
               {audit.flow.name || "Unnamed flow"} · {plural(audit.flow.nodes, "step")} · {plural(audit.flow.edges, "connection")}
             </p>
@@ -73,7 +73,7 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
           </Button>
         </div>
       </div>
-      {audit.summary.rulesSkipped.length > 0 && (
+      {audit && audit.summary.rulesSkipped.length > 0 && (
         <p className="mt-4 text-xs text-muted-foreground">Not checked: {audit.summary.rulesSkipped.join(" · ")}</p>
       )}
     </div>

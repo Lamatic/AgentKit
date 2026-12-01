@@ -63,7 +63,8 @@ export interface AuditEnvelope {
 }
 
 export interface DoctorReport {
-  audit: AuditReport
+  /** Null when only tests ran (no flow uploaded), so the wiring wasn't checked. */
+  audit: AuditReport | null
   tests: CheckResult[]
   /** The deployed flow the tests ran against, when tests ran. */
   targetFlowId?: string

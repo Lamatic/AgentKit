@@ -25,6 +25,7 @@ npm run dev                  # http://localhost:3000
 | `LAMATIC_API_KEY` | Studio → API Keys |
 
 Tests call the flow you are checking with the same API key, so that flow must be deployed in the same project.
+With a flow ID and test cases but no uploaded flow, only the tests run and the report marks the wiring "not checked".
 
 ## Structure
 

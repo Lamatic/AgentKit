@@ -84,16 +84,18 @@ function validateTests(tests: unknown): TestCase[] {
 
 /** Audit a flow and, if a flow ID and tests are given, run each test and check the answers. */
 export async function runFlowDoctor(
-  envelope: AuditEnvelope,
+  envelope: AuditEnvelope | null,
   targetFlowId: string,
   tests: unknown,
 ): Promise<{ success: boolean; data?: DoctorReport; error?: string }> {
   try {
-    if (!envelope?.flow?.trim()) throw new Error("Upload an exported flow folder or paste a flow file")
     const cases = tests == null ? [] : validateTests(tests)
     if (cases.length && !targetFlowId.trim()) throw new Error("Add the flow's ID to run tests")
+    // Without a flow, tests can still run on their own; the wiring is then left unchecked.
+    const hasFlow = Boolean(envelope?.flow?.trim())
+    if (!hasFlow && !cases.length) throw new Error("Upload an exported flow folder or paste a flow file, or add a flow ID and test cases")
 
-    const audit = await runAudit(envelope)
+    const audit = hasFlow && envelope ? await runAudit(envelope) : null
     let results: CheckResult[] = []
     if (cases.length) {
       const checkFlowId = resolveFlowId("flow-doctor-check")

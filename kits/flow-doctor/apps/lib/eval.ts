@@ -2,7 +2,7 @@
 // (no React, no server-only APIs).
 
 import type { AuditReport, CheckResult, DoctorReport } from "@/lib/types"
-import { countsLine, lineParts, plural, testLines, TESTS_SKIPPED } from "@/lib/format"
+import { countsLine, lineParts, plural, testLines, TESTS_SKIPPED, WIRING_NOT_CHECKED } from "@/lib/format"
 
 /** Decode the HTML entities Lamatic sometimes emits (e.g. &#039; -> '). */
 export function decodeHtmlEntities(input: string): string {
@@ -56,16 +56,17 @@ export async function mapWithConcurrency<T, R>(
   return results
 }
 
-/** Overall verdict: any audit error or failed test fails the flow. */
+/** Overall verdict: any audit error or failed test fails the flow. Without an audit, the tests decide. */
 export function overallStatus(report: DoctorReport): "pass" | "fail" | "unreadable" {
-  if (report.audit.status === "unreadable") return "unreadable"
+  if (report.audit?.status === "unreadable") return "unreadable"
   const testsFailed = report.tests.some((t) => t.status !== "pass")
-  return report.audit.status === "fail" || testsFailed ? "fail" : "pass"
+  return report.audit?.status === "fail" || testsFailed ? "fail" : "pass"
 }
 
 const fence = (s: string) => "`" + s.replace(/`/g, "'") + "`"
 
-function auditMarkdown(audit: AuditReport): string[] {
+function auditMarkdown(audit: AuditReport | null): string[] {
+  if (!audit) return ["## Audit — NOT CHECKED", "", WIRING_NOT_CHECKED]
   const lines = [`## Audit — ${audit.status.toUpperCase()}`, ""]
   if (audit.flow) lines.push(`Flow: ${audit.flow.name || "(unnamed)"} · ${plural(audit.flow.nodes, "step")} · ${plural(audit.flow.edges, "connection")}`, "")
   const counts = countsLine(audit)

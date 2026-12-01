@@ -2,7 +2,7 @@
 // Run: node --test "tests/*.test.mjs"
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plural, countsLine, reportFileName, testLines, lineParts, flowRunError, summaryLine, shortId, TESTS_SKIPPED } from "../apps/lib/format.ts";
+import { plural, countsLine, reportFileName, testLines, lineParts, flowRunError, summaryLine, shortId, TESTS_SKIPPED, runBlocker, WIRING_NOT_CHECKED } from "../apps/lib/format.ts";
 
 const audit = (status, errors = 0, warnings = 0, rulesRun = 9) => ({
   status,
@@ -83,4 +83,20 @@ test("flow IDs are shortened for the header", () => {
 
 test("skipped tests are explained the same way on the card and in the report", () => {
   assert.equal(TESTS_SKIPPED, "Tests not run: add the deployed flow ID to run them.");
+});
+
+test("Run is never disabled without saying why", () => {
+  const id = "180e22fa-a150-4572-8c93-768376475d18";
+  assert.equal(runBlocker({ hasFlow: false, flowId: "", testsText: "" }), "Upload a flow, or add a flow ID and test cases.");
+  assert.equal(runBlocker({ hasFlow: false, flowId: "  ", testsText: "[{}]" }), "Add the deployed flow ID to run the tests.");
+  assert.equal(runBlocker({ hasFlow: false, flowId: id, testsText: "  " }), "Add test cases to run against this flow.");
+  assert.equal(runBlocker({ hasFlow: false, flowId: id, testsText: "[{}]" }), null);
+  assert.equal(runBlocker({ hasFlow: true, flowId: "", testsText: "" }), null);
+});
+
+test("a tests-only run makes no claim about the wiring", () => {
+  assert.equal(WIRING_NOT_CHECKED, "Wiring not checked — upload the flow to check it.");
+  const t = (status) => ({ status });
+  assert.equal(summaryLine({ audit: null, tests: [t("pass"), t("fail")] }), WIRING_NOT_CHECKED);
+  assert.equal(summaryLine({ audit: null, tests: [t("pass")] }), WIRING_NOT_CHECKED);
 });

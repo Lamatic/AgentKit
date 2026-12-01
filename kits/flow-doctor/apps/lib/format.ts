@@ -9,6 +9,20 @@ interface Counted {
 /** Shown on the card and in the report when tests were given without a flow ID. */
 export const TESTS_SKIPPED = "Tests not run: add the deployed flow ID to run them."
 
+/** Shown on the card and in the report when tests ran without an uploaded flow. */
+export const WIRING_NOT_CHECKED = "Wiring not checked — upload the flow to check it."
+
+/** Why "Run checks" can't run yet, or null when it can. A flow alone, or a flow ID plus tests, is enough. */
+export function runBlocker(input: { hasFlow: boolean; flowId: string; testsText: string }): string | null {
+  if (input.hasFlow) return null
+  const hasId = input.flowId.trim().length > 0
+  const hasTests = input.testsText.trim().length > 0
+  if (hasId && hasTests) return null
+  if (hasTests) return "Add the deployed flow ID to run the tests."
+  if (hasId) return "Add test cases to run against this flow."
+  return "Upload a flow, or add a flow ID and test cases."
+}
+
 /** "1 error", "2 errors". */
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`
@@ -83,8 +97,9 @@ export function flowRunError(message: string, flowId: string): string {
 }
 
 /** The line under the verdict on the result card, or null when the flow couldn't be read. */
-export function summaryLine(report: { audit: Counted; tests: { status: string }[] }): string | null {
+export function summaryLine(report: { audit: Counted | null; tests: { status: string }[] }): string | null {
   const { audit, tests } = report
+  if (!audit) return WIRING_NOT_CHECKED
   const passed = tests.filter((t) => t.status === "pass").length
   // The card's red Tests line already gives the count, so only say the audit itself passed.
   if (audit.status === "pass" && passed < tests.length) return "Audit: PASS"
