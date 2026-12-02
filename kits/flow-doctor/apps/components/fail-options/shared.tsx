@@ -29,14 +29,16 @@ export function CopyCode({ text }: { text: string }) {
 }
 
 /** The one action every failure ends in: where, what to type, and the verbatim Fix. */
-export function DoThis({ where, id, type, fix, cause, className }: { where?: string; id?: string; type?: TypeThis | null; fix: string; cause?: Finding; className?: string }) {
+export function DoThis({ where, id, type, fix, cause, className, title = true }: { where?: string; id?: string; type?: TypeThis | null; fix: string; cause?: Finding; className?: string; title?: boolean }) {
   return (
     <div className={cn("space-y-2 rounded-xl border-2 border-brand bg-fix px-3.5 py-3", className)}>
-      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-brand">
-        <Wrench className="h-3.5 w-3.5" />
-        Do this
-        {cause && <span className="font-mono normal-case tracking-normal text-muted-foreground">fixes {cause.rule}</span>}
-      </div>
+      {title && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-brand">
+          <Wrench className="h-3.5 w-3.5" />
+          Do this
+          {cause && <span className="font-mono normal-case tracking-normal text-muted-foreground">fixes {cause.rule}</span>}
+        </div>
+      )}
       {where && (
         <p className="text-sm">
           <span className="text-muted-foreground">In Studio: </span>

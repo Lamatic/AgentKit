@@ -3,7 +3,7 @@
 // ✗ What failed · Where · ✓ Do this. A failed answer and the wiring problem behind it share one card.
 
 import type { ReactNode } from "react"
-import { Check, CheckCircle2, MapPin, X, XCircle } from "lucide-react"
+import { AlertTriangle, Check, CheckCircle2, MapPin, X, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { testLines } from "@/lib/format"
 import { plainWhat, whereText } from "@/lib/fix-plan"
@@ -78,7 +78,7 @@ export function FixListB({ tests, findings, targetFlowId }: { tests: CheckResult
               <div key={it.key} className="flex gap-3 rounded-2xl border border-border bg-card p-4">
                 <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold", it.warn ? "bg-warn-soft text-warn" : "bg-fail-soft text-fail")}>{i + 1}</span>
                 <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-[104px_minmax(0,1fr)]">
-                  <Row icon={it.warn ? <span>⚠</span> : <X className="h-3.5 w-3.5" strokeWidth={3} />} label="What failed" tone={it.warn ? "text-warn" : "text-fail"}>
+                  <Row icon={it.warn ? <AlertTriangle className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" strokeWidth={3} />} label="What failed" tone={it.warn ? "text-warn" : "text-fail"}>
                     <div className="space-y-2">
                       {it.answers.map((a, j) => <AnswerLine key={j} test={a.test} l={a.line} />)}
                       {f && (
@@ -101,7 +101,7 @@ export function FixListB({ tests, findings, targetFlowId }: { tests: CheckResult
                     </p>
                   </Row>
                   <Row icon={<Check className="h-3.5 w-3.5" strokeWidth={3} />} label="Do this" tone="text-brand">
-                    <DoThis type={it.type} fix={it.fix} />
+                    <DoThis type={it.type} fix={it.fix} title={false} />
                     {f && <FoundDetails found={f.found} />}
                   </Row>
                 </dl>

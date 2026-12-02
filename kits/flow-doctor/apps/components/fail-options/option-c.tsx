@@ -6,7 +6,7 @@ import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { plainWhat } from "@/lib/fix-plan"
 import type { CheckResult, Finding } from "@/lib/types"
-import { DoThis, FoundDetails, RuleChip } from "./shared"
+import { DoThis, FoundDetails, RuleChip, SevIcon } from "./shared"
 import { TestsStrip, AnswerLine } from "./option-b"
 import { fixItems, type FixItem } from "./plan"
 
@@ -54,7 +54,7 @@ export function ByStepC({ tests, findings, targetFlowId }: { tests: CheckResult[
                         ))}
                         {it.finding && (
                           <li className="flex gap-2">
-                            <span className={cn("mt-0.5 w-4 shrink-0 text-center text-sm font-bold", it.warn ? "text-warn" : "text-fail")}>{it.warn ? "⚠" : "✗"}</span>
+                            <span className="mt-0.5"><SevIcon warn={it.warn} /></span>
                             <div className="min-w-0 space-y-0.5">
                               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                                 {plainWhat(it.finding)}
