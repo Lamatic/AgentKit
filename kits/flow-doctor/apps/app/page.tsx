@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, type ChangeEvent } from "react"
-import { AlertCircle, FlaskConical, FolderOpen, Loader2, Play } from "lucide-react"
+import { AlertCircle, ChevronDown, FlaskConical, FolderOpen, Loader2, Play } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
@@ -23,6 +23,8 @@ const MAX_FILE_BYTES = 2_000_000
 
 export default function FlowDoctorPage() {
   const [mode, setMode] = useState<Mode>("upload")
+  // Tests live under "Advanced", closed by default, so the panel shows only the flow inputs.
+  const [advanced, setAdvanced] = useState(false)
   const [files, setFiles] = useState<KitFile[]>([])
   const [folderLabel, setFolderLabel] = useState("")
   const [flowPath, setFlowPath] = useState("")
@@ -224,8 +226,25 @@ export default function FlowDoctorPage() {
                 </Button>
               </div>
 
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setAdvanced((v) => !v)}
+                  aria-expanded={advanced}
+                  aria-controls="advanced-tests"
+                  className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  Advanced
+                  {!advanced && (testsSummary || flowId.trim()) && (
+                    <span className="rounded-full bg-muted px-2 py-0.5 font-normal">{testsSummary || "flow ID set"}</span>
+                  )}
+                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", advanced && "rotate-180")} />
+                </button>
+              </div>
+
               {/* Tests */}
-              <div className="space-y-2 border-t border-border pt-4">
+              {advanced && (
+              <div id="advanced-tests" className="space-y-2 border-t border-border pt-4">
                 <h2 className="text-sm font-semibold">Tests <span className="font-normal text-muted-foreground">(optional)</span></h2>
                 <div className="space-y-1">
                   <Label htmlFor="flow-id" className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -256,6 +275,7 @@ export default function FlowDoctorPage() {
                 )}
                 {hasFlow && hasTests && !flowId.trim() && <p className="text-xs text-muted-foreground">Tests run once you add the ID of the deployed flow.</p>}
               </div>
+              )}
 
               {runError && (
                 <p className="flex items-start gap-1.5 rounded-lg border border-fail/40 bg-fail-soft p-3 text-xs text-fail">
