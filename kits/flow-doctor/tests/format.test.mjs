@@ -47,6 +47,8 @@ test("FD-RUN-1 reads the same for a verdict and a leak, and names what came back
   assert.equal(text(v), `FD-RUN-1: returned ${LIT} instead of its value`);
   assert.equal(text(l), "FD-RUN-1: returned workflow.x instead of its value");
   assert.equal(lineParts(v).code, LIT);
+  assert.equal(v.expected, "2");
+  assert.equal(l.expected, undefined);
 });
 
 test("a passing check shows the value it matched; other failures keep their reason", () => {
@@ -58,6 +60,8 @@ test("a passing check shows the value it matched; other failures keep their reas
   assert.equal(text(p), "pass");
   assert.equal(text(o), '{"a":1}');
   assert.equal(text(f), "FD-RUN-2: Expected 2, got 5.");
+  assert.equal(f.expected, "2");
+  assert.equal(p.expected, "pass");
 });
 
 test("a missing deployed flow says which ID to check; other errors pass through", () => {

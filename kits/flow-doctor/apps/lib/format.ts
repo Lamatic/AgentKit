@@ -65,6 +65,8 @@ export interface TestLine {
   returned?: string
   /** The value a passing check matched. */
   value?: string
+  /** What the check expected (shown as Expected beside Got). Absent for leaks and `exists`. */
+  expected?: string
   reason?: string
 }
 
@@ -73,7 +75,7 @@ const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v))
 /** Each path once: the checks first, then any variable names returned at paths no check covers. */
 export function testLines(t: TestLike): TestLine[] {
   const lines: TestLine[] = t.verdicts.map((v) => {
-    const base = { pass: v.pass, path: v.path, match: v.match }
+    const base = { pass: v.pass, path: v.path, match: v.match, ...(v.expected !== undefined ? { expected: show(v.expected) } : {}) }
     if (v.pass) return { ...base, value: show(v.actual) }
     if (v.rule === "FD-RUN-1") return { ...base, rule: v.rule, returned: show(v.actual) }
     return { ...base, rule: v.rule, reason: v.reason }
