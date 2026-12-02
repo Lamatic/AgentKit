@@ -44,6 +44,7 @@ export function reportFileName(flowName: string): string {
 interface VerdictLike {
   path: string
   match: string
+  expected?: unknown
   actual: unknown
   pass: boolean
   rule?: string
