@@ -1,5 +1,5 @@
 "use client"
-// Option B · Fix list: one numbered card per thing to fix, read as a checklist:
+// Fix list (picked in polish V4): one numbered card per thing to fix, read as a checklist:
 // ✗ What failed · Where · ✓ Do this. A failed answer and the wiring problem behind it share one card.
 
 import type { ReactNode } from "react"
@@ -64,7 +64,7 @@ function Row({ icon, label, tone, children }: { icon: ReactNode; label: string; 
   )
 }
 
-export function FixListB({ tests, findings, targetFlowId }: { tests: CheckResult[]; findings: Finding[]; targetFlowId?: string }) {
+export function FixList({ tests, findings, targetFlowId }: { tests: CheckResult[]; findings: Finding[]; targetFlowId?: string }) {
   const items = fixItems(tests, findings)
   return (
     <>

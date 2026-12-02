@@ -1,4 +1,4 @@
-// One list of things to fix for options B and C: each wiring problem once, with the failed answers it
+// One list of things to fix: each wiring problem once, with the failed answers it
 // explains attached, plus failed answers whose cause the upload doesn't show.
 import { testLines, type TestLine } from "@/lib/format"
 import { lineFix, typeThis, wherePlain, type TypeThis, type Where } from "@/lib/fix-plan"

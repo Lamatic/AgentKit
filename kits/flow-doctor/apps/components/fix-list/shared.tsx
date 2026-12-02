@@ -1,5 +1,5 @@
 "use client"
-// Pieces shared by the V4 failure-display options (?fail=a|b|c). Temporary until one option is picked.
+// Pieces of the fix list: the Do-this box, copyable code, rule chips and the tests header.
 
 import { useState } from "react"
 import { AlertTriangle, Check, Copy, Wrench, XCircle } from "lucide-react"
