@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, type ChangeEvent } from "react"
+import { useEffect, useMemo, useState, type ChangeEvent } from "react"
 import { AlertCircle, FlaskConical, FolderOpen, Loader2, Play } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -9,6 +9,10 @@ import { Label } from "@/components/ui/label"
 import { ReportSummary } from "@/components/report-summary"
 import { FindingsList } from "@/components/findings-list"
 import { TestResults } from "@/components/test-results"
+// V4 design options, temporary: ?fail=a|b|c picks one until Sharif chooses.
+import { FindingsA, TestsA } from "@/components/fail-options/option-a"
+import { FixListB } from "@/components/fail-options/option-b"
+import { ByStepC } from "@/components/fail-options/option-c"
 import { LogoMark } from "@/components/logo-mark"
 import { runFlowDoctor } from "@/actions/orchestrate"
 import { buildEnvelope, listFlows, normalizePaths, type KitFile } from "@/lib/envelope"
@@ -24,6 +28,8 @@ const MAX_FILE_BYTES = 2_000_000
 
 export default function FlowDoctorPage() {
   const [mode, setMode] = useState<Mode>("upload")
+  const [failView, setFailView] = useState("")
+  useEffect(() => setFailView(new URLSearchParams(window.location.search).get("fail") ?? ""), [])
   const [files, setFiles] = useState<KitFile[]>([])
   const [folderLabel, setFolderLabel] = useState("")
   const [flowPath, setFlowPath] = useState("")
@@ -293,8 +299,21 @@ export default function FlowDoctorPage() {
           {result ? (
             <>
               <ReportSummary report={result} />
-              <TestResults tests={result.tests} targetFlowId={result.targetFlowId} />
-              {result.audit && <FindingsList findings={result.audit.findings} />}
+              {failView === "a" ? (
+                <>
+                  <TestsA tests={result.tests} findings={result.audit?.findings ?? []} targetFlowId={result.targetFlowId} />
+                  {result.audit && <FindingsA findings={result.audit.findings} tests={result.tests} />}
+                </>
+              ) : failView === "b" ? (
+                <FixListB tests={result.tests} findings={result.audit?.findings ?? []} targetFlowId={result.targetFlowId} />
+              ) : failView === "c" ? (
+                <ByStepC tests={result.tests} findings={result.audit?.findings ?? []} targetFlowId={result.targetFlowId} />
+              ) : (
+                <>
+                  <TestResults tests={result.tests} targetFlowId={result.targetFlowId} />
+                  {result.audit && <FindingsList findings={result.audit.findings} />}
+                </>
+              )}
             </>
           ) : (
             <div className="flex min-h-[460px] items-center justify-center rounded-2xl border border-dashed border-border bg-card/60">
