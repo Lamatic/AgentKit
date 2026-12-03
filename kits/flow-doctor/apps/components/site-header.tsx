@@ -11,7 +11,9 @@ const TABS = [
   { href: "/how", label: "How we built it" },
 ]
 
-/** The tab bar on every page: mark, the three tabs (current one highlighted), and "Try it". */
+/** The tab bar on every page: mark, the three tabs (current one highlighted), and "Try it".
+ *  Below 420 px "Try it" hides (the hero and the closing CTA carry it) and the tabs tighten, so nothing
+ *  overlaps or clips down to 320 px. */
 export function SiteHeader() {
   const path = usePathname()
   return (
@@ -32,7 +34,7 @@ export function SiteHeader() {
                 href={t.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors",
+                  "whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors min-[420px]:px-3",
                   on ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -43,7 +45,7 @@ export function SiteHeader() {
         </nav>
         <Link
           href="/app"
-          className="ml-auto shrink-0 rounded-md bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+          className="ml-auto hidden shrink-0 rounded-md bg-primary min-[420px]:block px-3.5 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
         >
           Try it
         </Link>

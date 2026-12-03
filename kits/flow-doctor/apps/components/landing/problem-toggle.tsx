@@ -38,7 +38,7 @@ export function ProblemToggle() {
           </div>
           <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">What the caller gets</div>
-            <pre className="whitespace-pre-wrap rounded-lg border border-fail/40 bg-fail-soft px-3 py-2.5 font-mono text-[13px] text-fail [overflow-wrap:anywhere]">{`{ "word_count": "${LIT}" }`}</pre>
+            <pre className="whitespace-pre-wrap rounded-lg border border-fail/40 bg-fail-soft px-3 py-2.5 font-mono text-[13px] text-fail [overflow-wrap:anywhere]">{"{ \"word_count\": \""}{LIT.split(".").map((part, k, all) => (<span key={k}>{part}{k < all.length - 1 && <>.<wbr /></>}</span>))}{"\" }"}</pre>
             <p className="text-sm">
               Expected <code className="rounded bg-muted px-1.5 font-mono font-semibold">11</code>. Nothing turned red.
             </p>
