@@ -92,11 +92,6 @@ export default function How() {
       <header className="space-y-3">
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">How we built it</h1>
         <p className="text-lg text-muted-foreground">Two Lamatic flows, plain rules, no model.</p>
-        <nav className="flex flex-wrap gap-2 pt-2 text-sm" aria-label="On this page">
-          {[["architecture", "Architecture"], ["rules", "Rules"], ["ship", "Ships with the PR"], ["limits", "Limits"], ["own", "Your flow"]].map(([h, l]) => (
-            <a key={h} href={`#${h}`} className="rounded-full border border-border bg-card px-3 py-1 text-muted-foreground hover:text-foreground">{l}</a>
-          ))}
-        </nav>
       </header>
 
       <Section id="architecture" kicker="Architecture" title="Two separate checks. One report.">
