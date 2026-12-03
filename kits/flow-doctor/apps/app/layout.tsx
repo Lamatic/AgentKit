@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from 'next/font/google'
 import './globals.css'
+import { SiteHeader } from '@/components/site-header'
+import { SiteFooter } from '@/components/site-footer'
 
 const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], weight: ["400", "500", "700", "800"], variable: "--font-atkinson" });
 const atkinsonMono = Atkinson_Hyperlegible_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-atkinson-mono" });
@@ -17,8 +19,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${atkinson.variable} ${atkinsonMono.variable} font-sans antialiased`}>
-        {children}
+      <body className={`${atkinson.variable} ${atkinsonMono.variable} flex min-h-screen flex-col bg-background font-sans text-foreground antialiased`}>
+        <SiteHeader />
+        <div className="flex-1">{children}</div>
+        <SiteFooter />
       </body>
     </html>
   )
