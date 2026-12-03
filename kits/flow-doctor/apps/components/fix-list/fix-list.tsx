@@ -2,16 +2,16 @@
 // Fix list (picked in polish V4): one numbered card per thing to fix, read as a checklist:
 // ✗ What failed · Where · ✓ Do this. A failed answer and the wiring problem behind it share one card.
 
-import type { ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { AlertTriangle, Check, CheckCircle2, MapPin, X, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { testLines } from "@/lib/format"
-import { plainWhat, whereText } from "@/lib/fix-plan"
+import { plainWhat, whatLabel, whereText } from "@/lib/fix-plan"
 import type { CheckResult, Finding } from "@/lib/types"
 import { DoThis, FoundDetails, LineSentence, RuleChip, TestsHeader } from "./shared"
 import { fixItems, itemFor, type FixItem } from "./plan"
 
-export function TestsStrip({ tests, targetFlowId, pointer }: { tests: CheckResult[]; targetFlowId?: string; pointer: (test: string, path: string) => string | null }) {
+export function TestsStrip({ tests, targetFlowId, pointer, onJump }: { tests: CheckResult[]; targetFlowId?: string; pointer: (test: string, path: string) => number | null; onJump: (n: number) => void }) {
   if (!tests.length) return null
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -24,11 +24,30 @@ export function TestsStrip({ tests, targetFlowId, pointer }: { tests: CheckResul
             {t.error && <span className="text-fail">{t.error}</span>}
             {testLines(t).map((l, j) => {
               const to = l.pass ? null : pointer(t.name, l.path)
-              return (
-                <span key={j} className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs", l.pass ? "border-pass/40 text-pass" : "border-fail/40 bg-fail-soft text-fail")}>
+              const chip = cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs", l.pass ? "border-pass/40 text-pass" : "border-fail/40 bg-fail-soft text-fail")
+              const body = (
+                <>
                   {l.pass ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
                   <code className="font-mono">{l.path}</code>
-                  {to && <span className="font-semibold">→ {to}</span>}
+                  {to && <span className="font-semibold">→ #{to}</span>}
+                </>
+              )
+              // A failed answer with a card jumps to it; the href also works without JavaScript.
+              return to ? (
+                <a
+                  key={j}
+                  href={`#fix-${to}`}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onJump(to)
+                  }}
+                  className={cn(chip, "cursor-pointer hover:border-fail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-card")}
+                >
+                  {body}
+                </a>
+              ) : (
+                <span key={j} className={chip}>
+                  {body}
                 </span>
               )
             })}
@@ -66,19 +85,48 @@ function Row({ icon, label, tone, children }: { icon: ReactNode; label: string; 
 
 export function FixList({ tests, findings, targetFlowId }: { tests: CheckResult[]; findings: Finding[]; targetFlowId?: string }) {
   const items = fixItems(tests, findings)
+  const [flash, setFlash] = useState<number | null>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  // Bring card n into view below the sticky header (its scroll margin), focus it, and flash it.
+  const jump = (n: number) => {
+    const card = document.getElementById(`fix-${n}`)
+    if (!card) return
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    card.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" })
+    card.focus({ preventScroll: true })
+    history.replaceState(null, "", `#fix-${n}`)
+    setFlash(n)
+    clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setFlash(null), 1200)
+  }
+
   return (
     <>
-      <TestsStrip tests={tests} targetFlowId={targetFlowId} pointer={(t, p) => { const n = itemFor(items, t, p); return n >= 0 ? `#${n + 1}` : null }} />
+      <TestsStrip
+        tests={tests}
+        targetFlowId={targetFlowId}
+        pointer={(t, p) => {
+          const n = itemFor(items, t, p)
+          return n >= 0 ? n + 1 : null
+        }}
+        onJump={jump}
+      />
       {items.length > 0 && (
         <div className="space-y-3">
           <div className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">To fix ({items.length})</div>
           {items.map((it, i) => {
             const f = it.finding
             return (
-              <div key={it.key} className="flex gap-3 rounded-2xl border border-border bg-card p-4">
+              <div
+                key={it.key}
+                id={`fix-${i + 1}`}
+                tabIndex={-1}
+                className={cn("flex scroll-mt-24 gap-3 rounded-2xl border border-border bg-card p-4 outline-none transition-shadow duration-300", flash === i + 1 && "ring-2 ring-brand")}
+              >
                 <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold", it.warn ? "bg-warn-soft text-warn" : "bg-fail-soft text-fail")}>{i + 1}</span>
                 <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-[104px_minmax(0,1fr)]">
-                  <Row icon={it.warn ? <AlertTriangle className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" strokeWidth={3} />} label="What failed" tone={it.warn ? "text-warn" : "text-fail"}>
+                  <Row icon={it.warn ? <AlertTriangle className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" strokeWidth={3} />} label={whatLabel(it)} tone={it.warn ? "text-warn" : "text-fail"}>
                     <div className="space-y-2">
                       {it.answers.map((a, j) => <AnswerLine key={j} test={a.test} l={a.line} />)}
                       {f && (
