@@ -129,7 +129,7 @@ export function DemoTour() {
                   key={x.f}
                   f={x.f}
                   alt={k === i ? `Flow Doctor app, step ${x.step + 1}: ${tour.steps[x.step]}` : ""}
-                  className={cn("absolute inset-0 h-full w-full object-cover transition-opacity duration-500", k === i ? "opacity-100" : "opacity-0")}
+                  className={cn("absolute inset-0 h-full w-full object-cover transition-opacity duration-200", k === i ? "opacity-100" : "opacity-0")}
                 />
               ))}
               <div className="pointer-events-none absolute flex items-start gap-1 transition-[left,top] duration-[800ms] ease-in-out" style={{ left: pct(s.x, tour.w), top: pct(s.y, tour.h) }} aria-hidden="true">
