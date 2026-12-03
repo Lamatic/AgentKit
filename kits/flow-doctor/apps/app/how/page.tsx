@@ -93,7 +93,7 @@ export default function How() {
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">How we built it</h1>
         <p className="text-lg text-muted-foreground">Two Lamatic flows, plain rules, no model.</p>
         <nav className="flex flex-wrap gap-2 pt-2 text-sm" aria-label="On this page">
-          {[["architecture", "Architecture"], ["rules", "Rules"], ["ship", "Ships with the PR"], ["own", "Your flow"], ["limits", "Limits"]].map(([h, l]) => (
+          {[["architecture", "Architecture"], ["rules", "Rules"], ["ship", "Ships with the PR"], ["limits", "Limits"], ["own", "Your flow"]].map(([h, l]) => (
             <a key={h} href={`#${h}`} className="rounded-full border border-border bg-card px-3 py-1 text-muted-foreground hover:text-foreground">{l}</a>
           ))}
         </nav>
@@ -186,6 +186,19 @@ export default function How() {
         </div>
       </Section>
 
+      <Section id="limits" kicker="Limits" title="What it doesn't do.">
+        <ul className="grid gap-3 md:grid-cols-2">
+          {[
+            "Reads exported flows. It doesn't fetch a flow from a project by ID.",
+            "The missing-file check needs the folder upload.",
+            "The retired-model list is short, dated and conservative.",
+            "The answer check calls your flow with the same project key, so it must be deployed in that project.",
+          ].map((t) => (
+            <li key={t} className="rounded-2xl border border-border bg-card p-4 text-sm">{t}</li>
+          ))}
+        </ul>
+      </Section>
+
       <Section id="own" kicker="Your flow" title="Run it on your own flow.">
         <ol className="grid gap-3 md:grid-cols-3">
           {[
@@ -200,19 +213,6 @@ export default function How() {
           ))}
         </ol>
         <Link href="/app" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-primary/90">Open the app</Link>
-      </Section>
-
-      <Section id="limits" kicker="Limits" title="What it doesn't do.">
-        <ul className="grid gap-3 md:grid-cols-2">
-          {[
-            "Reads exported flows. It doesn't fetch a flow from a project by ID.",
-            "The missing-file check needs the folder upload.",
-            "The retired-model list is short, dated and conservative.",
-            "The answer check calls your flow with the same project key, so it must be deployed in that project.",
-          ].map((t) => (
-            <li key={t} className="rounded-2xl border border-border bg-card p-4 text-sm">{t}</li>
-          ))}
-        </ul>
       </Section>
     </main>
   )
