@@ -12,7 +12,7 @@ export function DemoWindow() {
       <div className="fd-demo relative h-[520px] overflow-hidden bg-background">
         <picture>
           <source srcSet="/landing/report-dark.webp" media="(prefers-color-scheme: dark)" />
-          <img src="/landing/report-light.webp" alt="Flow Doctor report for the broken example: FAIL, then numbered fix cards with what failed, where, and what to type." className="fd-demo-img block w-full" />
+          <img src="/landing/report-light.webp" alt="Flow Doctor report for the broken example: FAIL, then numbered fix cards with what failed, where, and what to type." className="fd-demo-img mx-auto block w-full max-w-[680px]" />
         </picture>
       </div>
       <style>{`
