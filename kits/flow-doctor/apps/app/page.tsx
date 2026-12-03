@@ -1,9 +1,9 @@
 import Link from "next/link"
 import { ArrowDown, CheckCircle2, XCircle } from "lucide-react"
 import { ProblemToggle } from "@/components/landing/problem-toggle"
-import { DemoWindow } from "@/components/landing/demo-window"
+import { DemoTour } from "@/components/landing/demo-tour"
 
-// Landing: hero → problem (Without / With) → the app on the broken example → Try it.
+// Landing: hero → problem (Without / With) → the app in a cursor tour → Try it.
 export default function Home() {
   return (
     <main className="mx-auto max-w-6xl space-y-24 px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
@@ -46,7 +46,7 @@ export default function Home() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">The app</p>
           <h2 id="demo-h" className="text-3xl font-extrabold tracking-tight">Every failure. Where it is. What to type.</h2>
         </div>
-        <DemoWindow />
+        <DemoTour />
       </section>
 
       {/* Closing CTA */}

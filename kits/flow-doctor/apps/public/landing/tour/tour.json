@@ -1,0 +1,76 @@
+{
+ "w": 1280,
+ "h": 800,
+ "steps": [
+  "Load a flow",
+  "Run",
+  "See what failed",
+  "Copy the fix"
+ ],
+ "scenes": [
+  {
+   "f": "01",
+   "x": 197,
+   "y": 307,
+   "step": 0,
+   "click": true,
+   "hold": 2400
+  },
+  {
+   "f": "02",
+   "x": 372,
+   "y": 381,
+   "step": 0,
+   "click": true,
+   "hold": 2200
+  },
+  {
+   "f": "03",
+   "x": 288,
+   "y": 544,
+   "step": 1,
+   "click": true,
+   "hold": 2400
+  },
+  {
+   "f": "04",
+   "x": 288,
+   "y": 608,
+   "step": 1,
+   "click": false,
+   "hold": 1300
+  },
+  {
+   "f": "05",
+   "x": 588,
+   "y": 77,
+   "step": 2,
+   "click": false,
+   "hold": 2200
+  },
+  {
+   "f": "06",
+   "x": 802,
+   "y": 293,
+   "step": 2,
+   "click": true,
+   "hold": 2000
+  },
+  {
+   "f": "07",
+   "x": 1053,
+   "y": 305,
+   "step": 3,
+   "click": true,
+   "hold": 2400
+  },
+  {
+   "f": "08",
+   "x": 1053,
+   "y": 646,
+   "step": 3,
+   "click": false,
+   "hold": 2600
+  }
+ ]
+}
