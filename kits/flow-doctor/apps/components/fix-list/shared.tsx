@@ -2,7 +2,7 @@
 // Pieces of the fix list: the Do-this box, copyable code, rule chips and the tests header.
 
 import { useState } from "react"
-import { AlertTriangle, Check, Copy, Wrench, XCircle } from "lucide-react"
+import { AlertTriangle, Check, Copy, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { lineParts, shortId, type TestLine } from "@/lib/format"
 import type { TypeThis } from "@/lib/fix-plan"
@@ -34,7 +34,6 @@ export function DoThis({ where, id, type, fix, cause, className, title = true }:
     <div className={cn("space-y-2 rounded-xl border-2 border-brand bg-fix px-3.5 py-3", className)}>
       {title && (
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-brand">
-          <Wrench className="h-3.5 w-3.5" />
           Do this
           {cause && <span className="font-mono normal-case tracking-normal text-muted-foreground">fixes {cause.rule}</span>}
         </div>

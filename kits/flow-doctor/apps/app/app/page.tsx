@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
-import { AlertCircle, ChevronDown, FlaskConical, FolderOpen, Loader2, Play } from "lucide-react"
+import { AlertCircle, ChevronDown, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
@@ -165,7 +165,6 @@ export default function FlowDoctorPage() {
                     htmlFor="folder"
                     className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border bg-field px-3 py-3 text-sm text-muted-foreground hover:text-foreground"
                   >
-                    <FolderOpen className="h-4 w-4" />
                     {folderLabel ? `${folderLabel} · ${plural(files.length, "file")}` : "Choose folder…"}
                   </label>
                   <input
@@ -221,11 +220,9 @@ export default function FlowDoctorPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => loadExample("broken")} disabled={isLoading} className="gap-1.5 border-border bg-card text-xs text-muted-foreground hover:text-foreground">
-                  <FlaskConical className="h-3.5 w-3.5" />
                   Load broken example
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => loadExample("fixed")} disabled={isLoading} className="gap-1.5 border-border bg-card text-xs text-muted-foreground hover:text-foreground">
-                  <FlaskConical className="h-3.5 w-3.5" />
                   Load fixed example
                 </Button>
               </div>
@@ -301,7 +298,6 @@ export default function FlowDoctorPage() {
                   </>
                 ) : (
                   <>
-                    <Play className="h-4 w-4" />
                     Run checks
                   </>
                 )}

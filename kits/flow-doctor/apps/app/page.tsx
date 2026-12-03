@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowDown, CheckCircle2, FlaskConical, XCircle } from "lucide-react"
+import { ArrowDown, CheckCircle2, XCircle } from "lucide-react"
 import { ProblemToggle } from "@/components/landing/problem-toggle"
 import { DemoWindow } from "@/components/landing/demo-window"
 
@@ -22,7 +22,7 @@ export default function Home() {
         <p className="mx-auto max-w-4xl text-lg text-muted-foreground">Finds the wiring that returns empty or wrong output, and shows exactly what to type to fix it.</p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link href="/app?example=broken" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90">
-            <FlaskConical className="h-4 w-4" /> Try it on a broken flow
+            Try it on a broken flow
           </Link>
           <a href="#demo" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-3 font-semibold hover:bg-muted">
             See an example <ArrowDown className="h-4 w-4" />
