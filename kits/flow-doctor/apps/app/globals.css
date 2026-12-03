@@ -29,6 +29,8 @@
   --code: #EDF1F3;
   --brand: #0B7A71;
   --brand-soft: #E2F1EE;
+  --stream: #4F5A86;
+  --stream-soft: #ECEEF7;
   --fix: #EAF6F3;
   --fix-rule: #9BD3C8;
   --fail: #B4233A;
@@ -69,6 +71,8 @@
     --code: #1A262E;
     --brand: #4FD1BF;
     --brand-soft: #12312D;
+    --stream: #AEB6EE;
+    --stream-soft: #1C2138;
     --fix: #10292A;
     --fix-rule: #24575A;
     --fail: #FF8A99;
@@ -112,6 +116,8 @@
   --color-code: var(--code);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
+  --color-stream: var(--stream);
+  --color-stream-soft: var(--stream-soft);
   --color-fix: var(--fix);
   --color-fix-rule: var(--fix-rule);
   --color-fail: var(--fail);

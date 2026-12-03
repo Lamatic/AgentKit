@@ -19,13 +19,6 @@ const RULES: { id: string; sev: "error" | "warning"; title: string; fix: string 
   { id: "FD-RUN-2", sev: "error", title: "Actual output does not match the expectation", fix: "Expected 11, got 12. Fix the step, or the expectation." },
 ]
 
-const PROOF = [
-  ["37", "automated tests"],
-  ["322", "public flows scanned · 45 findings"],
-  ["97.9%", "precision · 46 of 47 graded findings"],
-  ["13 / 13", "findings confirmed · Dec 2026 survey of real kits"],
-  ["=", "live results identical to offline"],
-]
 
 const TREE = `kits/flow-doctor/
 ├─ lamatic.config.ts      kit metadata, env keys, deploy link
@@ -56,6 +49,43 @@ const Node = ({ children, sub, tone = "step" }: { children: ReactNode; sub?: str
 )
 const Arrow = () => <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
 
+type StreamStep = { t: string; s: string; who?: "App" | "Lamatic flow"; io?: boolean }
+
+/** One work stream: its own card, number and accent, steps top to bottom. */
+function Stream({ n, name, flow, io, needs, tone, steps }: { n: number; name: string; flow: string; io: string; needs: string; tone: "brand" | "stream"; steps: StreamStep[] }) {
+  const accent = tone === "brand" ? { border: "border-brand/50", badge: "bg-brand text-primary-foreground", soft: "bg-brand-soft", text: "text-brand" } : { border: "border-stream/50", badge: "bg-stream text-background", soft: "bg-stream-soft", text: "text-stream" }
+  return (
+    <div className={`overflow-hidden rounded-2xl border-2 ${accent.border} bg-card`}>
+      <div className={`space-y-2 px-5 py-4 ${accent.soft}`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold ${accent.badge}`}>{n}</span>
+          <div className="min-w-0">
+            <div className="text-lg font-extrabold leading-tight">{name}</div>
+            <div className="font-mono text-xs text-muted-foreground">{flow}</div>
+          </div>
+          <span className={`ml-auto rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold ${accent.text}`}>Runs on its own</span>
+        </div>
+        <p className="text-sm font-semibold">{io}</p>
+        <p className="text-xs text-muted-foreground">{needs}</p>
+      </div>
+      <ol className="space-y-1.5 px-5 py-4">
+        {steps.map((st, k) => (
+          <li key={st.t} className="space-y-1.5">
+            {k > 0 && <ArrowDown className="mx-auto h-4 w-4 text-muted-foreground" />}
+            <div className={st.io ? "rounded-lg border border-dashed border-border px-3 py-2" : "rounded-lg border border-border bg-muted px-3 py-2"}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">{st.t}</span>
+                {st.who && <span className="rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{st.who}</span>}
+              </div>
+              <div className="text-xs text-muted-foreground">{st.s}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 export default function How() {
   return (
     <main className="mx-auto max-w-6xl space-y-20 px-4 pb-24 pt-14 sm:px-6">
@@ -63,39 +93,57 @@ export default function How() {
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">How we built it</h1>
         <p className="text-lg text-muted-foreground">Two Lamatic flows, plain rules, no model.</p>
         <nav className="flex flex-wrap gap-2 pt-2 text-sm" aria-label="On this page">
-          {[["architecture", "Architecture"], ["rules", "Rules"], ["runtime", "Runtime"], ["proof", "Proof"], ["ship", "Ships with the PR"], ["own", "Your flow"], ["limits", "Limits"]].map(([h, l]) => (
+          {[["architecture", "Architecture"], ["rules", "Rules"], ["runtime", "Runtime"], ["ship", "Ships with the PR"], ["own", "Your flow"], ["limits", "Limits"]].map(([h, l]) => (
             <a key={h} href={`#${h}`} className="rounded-full border border-border bg-card px-3 py-1 text-muted-foreground hover:text-foreground">{l}</a>
           ))}
         </nav>
       </header>
 
-      <Section id="architecture" kicker="Architecture" title="The app collects input. Two flows do the work.">
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Wiring audit · flow-doctor-audit</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Node tone="io" sub=".ts + prompt files">Exported flow</Node><Arrow />
-              <Node sub="steps, connections, files">Parse</Node><Arrow />
-              <Node sub="names that resolve to nothing">References</Node><Arrow />
-              <Node sub="branches, reachability, credentials, models">Structure</Node><Arrow />
-              <Node tone="io" sub="rule · where · fix">Findings</Node>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Answer check · flow-doctor-check</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Node tone="io" sub="input + expectations">Test cases</Node><Arrow />
-              <Node tone="io" sub="once per test, from the app">Your deployed flow</Node><Arrow />
-              <Node sub="exact · numeric · contains · regex · exists">Match</Node><Arrow />
-              <Node tone="io" sub="incl. variable names returned as data">Verdicts</Node>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <ArrowDown className="h-4 w-4 text-muted-foreground" />
-            <Node tone="out" sub="PASS / FAIL · what failed · where · do this">One report</Node>
+      <Section id="architecture" kicker="Architecture" title="Two separate checks. One report.">
+        <div className="grid gap-5 md:grid-cols-2">
+          <Stream
+            n={1}
+            name="Wiring audit"
+            flow="flow-doctor-audit"
+            io="Your exported flow files → wiring findings"
+            needs="Needs only an upload"
+            tone="brand"
+            steps={[
+              { t: "Upload", s: "the exported folder or flow file", who: "App", io: true },
+              { t: "Parse", s: "steps, connections, files", who: "Lamatic flow" },
+              { t: "References", s: "names that resolve to nothing", who: "Lamatic flow" },
+              { t: "Structure", s: "branches, reachability, credentials, models", who: "Lamatic flow" },
+              { t: "Findings", s: "rule · where · fix", io: true },
+            ]}
+          />
+          <Stream
+            n={2}
+            name="Answer check"
+            flow="flow-doctor-check"
+            io="Your deployed flow + test cases → pass/fail per answer"
+            needs="Needs only a flow ID and test cases"
+            tone="stream"
+            steps={[
+              { t: "Test cases", s: "input + expectations", who: "App", io: true },
+              { t: "Run your deployed flow", s: "the app calls it, once per test", who: "App" },
+              { t: "Match", s: "flow-doctor-check only compares: exact · numeric · contains · regex · exists", who: "Lamatic flow" },
+              { t: "Verdicts", s: "pass / fail per answer", io: true },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <svg viewBox="0 0 400 56" className="hidden h-14 w-full max-w-3xl text-muted-foreground md:block" aria-hidden="true">
+            <defs><marker id="fd-arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs>
+            <path d="M100 2 C100 34 200 22 200 50" fill="none" stroke="currentColor" strokeWidth="1.5" markerEnd="url(#fd-arr)" />
+            <path d="M300 2 C300 34 200 22 200 50" fill="none" stroke="currentColor" strokeWidth="1.5" markerEnd="url(#fd-arr)" />
+          </svg>
+          <ArrowDown className="h-5 w-5 text-muted-foreground md:hidden" />
+          <div className="rounded-xl border-2 border-brand bg-brand-soft px-5 py-3 text-center">
+            <div className="font-extrabold">One report</div>
+            <div className="text-xs text-muted-foreground">PASS / FAIL · what failed · where · do this</div>
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">No model grades anything. Same flow in, same report out.</p>
+        <p className="text-center text-sm text-muted-foreground">Run either check alone, or both. The report is the only place they meet. No model grades anything.</p>
       </Section>
 
       <Section id="rules" kicker="The rules" title="Eleven checks, each with a fix.">
@@ -133,17 +181,6 @@ export default function How() {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">So the offline harness runs each code step the deployed way. It reproduced the live failure first, and live results now match offline field for field.</p>
-      </Section>
-
-      <Section id="proof" kicker="Proof" title="Counted, not claimed.">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {PROOF.map(([n, l]) => (
-            <div key={l} className="rounded-2xl border border-border bg-card p-4">
-              <div className="text-3xl font-extrabold tracking-tight">{n}</div>
-              <div className="mt-1 text-sm text-muted-foreground">{l}</div>
-            </div>
-          ))}
-        </div>
       </Section>
 
       <Section id="ship" kicker="Ships with the PR" title="An AgentKit kit, after the PR merges.">
