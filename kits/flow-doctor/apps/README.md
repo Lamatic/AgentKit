@@ -29,6 +29,10 @@ With a flow ID and test cases but no uploaded flow, only the tests run and the r
 
 ## Structure
 
+- `app/page.tsx` (`/`): landing page with the problem, a live tour of the app, and "Try it"
+- `app/app/page.tsx` (`/app`): the tool; `/app?example=broken` loads and runs the broken example
+- `app/how/page.tsx` (`/how`): how it's built: the two checks, the rules, shipping, limits
+- `components/fix-list/` + `lib/fix-plan.ts`: the report as a numbered fix list (what failed · where · do this)
 - `actions/orchestrate.ts` — server action: audit flow, then per-test target flow → check flow
 - `lib/envelope.ts` — turns an uploaded export folder into the audit input
 - `lib/examples.ts` — bundled broken/fixed example (generated from `../tests/fixtures`)
