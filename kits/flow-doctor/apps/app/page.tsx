@@ -8,8 +8,8 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-6xl space-y-24 px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
       {/* Hero */}
-      <section className="space-y-6">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+      <section className="flex flex-col items-center space-y-6 text-center">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-pass">
             <CheckCircle2 className="h-4 w-4" /> Studio test: Success
           </span>
@@ -18,9 +18,9 @@ export default function Home() {
             <XCircle className="h-4 w-4" /> Flow Doctor: FAIL
           </span>
         </div>
-        <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight text-balance sm:text-6xl">Catch the flow bugs that still test green.</h1>
-        <p className="max-w-4xl text-lg text-muted-foreground">Finds the wiring that returns empty or wrong output, and shows exactly what to type to fix it.</p>
-        <div className="flex flex-wrap gap-3">
+        <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight text-balance sm:text-6xl">Catch the flow bugs that still test green.</h1>
+        <p className="mx-auto max-w-4xl text-lg text-muted-foreground">Finds the wiring that returns empty or wrong output, and shows exactly what to type to fix it.</p>
+        <div className="flex flex-wrap justify-center gap-3">
           <Link href="/app?example=broken" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90">
             <FlaskConical className="h-4 w-4" /> Try it on a broken flow
           </Link>
