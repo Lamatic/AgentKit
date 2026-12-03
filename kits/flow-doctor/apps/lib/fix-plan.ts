@@ -81,3 +81,8 @@ export function lineFix(l: TestLine, findings: Finding[]): LineFix | null {
   }
   return { where: { step: "The step that sets", field: l.path }, fix: "Check what the flow returns here, or change the expected value." }
 }
+
+/** A warning with no failed answer behind it is something to check; anything else failed. */
+export function whatLabel(item: { warn: boolean; answers: unknown[] }): string {
+  return item.warn && item.answers.length === 0 ? "What to check" : "What failed"
+}
