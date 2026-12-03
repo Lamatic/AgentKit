@@ -93,7 +93,7 @@ export default function How() {
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">How we built it</h1>
         <p className="text-lg text-muted-foreground">Two Lamatic flows, plain rules, no model.</p>
         <nav className="flex flex-wrap gap-2 pt-2 text-sm" aria-label="On this page">
-          {[["architecture", "Architecture"], ["rules", "Rules"], ["runtime", "Runtime"], ["ship", "Ships with the PR"], ["own", "Your flow"], ["limits", "Limits"]].map(([h, l]) => (
+          {[["architecture", "Architecture"], ["rules", "Rules"], ["ship", "Ships with the PR"], ["own", "Your flow"], ["limits", "Limits"]].map(([h, l]) => (
             <a key={h} href={`#${h}`} className="rounded-full border border-border bg-card px-3 py-1 text-muted-foreground hover:text-foreground">{l}</a>
           ))}
         </nav>
@@ -165,22 +165,6 @@ export default function How() {
             </tbody>
           </table>
         </div>
-      </Section>
-
-      <Section id="runtime" kicker="The runtime insight" title="A deployed code step only sees the steps it names.">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Studio test run</div>
-            <div className="flex flex-wrap items-center gap-2"><Node>Parse</Node><Node>References</Node><Arrow /><Node tone="out">Structure</Node></div>
-            <p className="text-sm">Every earlier step is passed in.</p>
-          </div>
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Deployed run</div>
-            <div className="flex flex-wrap items-center gap-2"><Node tone="io">Parse</Node><Node>{"{{References…}}"}</Node><Arrow /><Node tone="out">Structure</Node></div>
-            <p className="text-sm">Only the trigger and the steps its code mentions in {"{{ }}"}.</p>
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">So the offline harness runs each code step the deployed way. It reproduced the live failure first, and live results now match offline field for field.</p>
       </Section>
 
       <Section id="ship" kicker="Ships with the PR" title="An AgentKit kit, after the PR merges.">
