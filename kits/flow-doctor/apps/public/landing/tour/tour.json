@@ -14,7 +14,9 @@
    "y": 307,
    "step": 0,
    "click": true,
-   "hold": 2400
+   "hold": 3200,
+   "label": "Load example",
+   "line": "Start with an exported flow, or the broken example."
   },
   {
    "f": "02",
@@ -22,7 +24,9 @@
    "y": 381,
    "step": 0,
    "click": true,
-   "hold": 2200
+   "hold": 2800,
+   "label": "Advanced",
+   "line": "The example comes with a test. Advanced holds it."
   },
   {
    "f": "03",
@@ -30,7 +34,9 @@
    "y": 544,
    "step": 1,
    "click": true,
-   "hold": 2400
+   "hold": 3200,
+   "label": "Run checks",
+   "line": "Add the deployed flow ID, then run the checks."
   },
   {
    "f": "04",
@@ -38,7 +44,9 @@
    "y": 608,
    "step": 1,
    "click": false,
-   "hold": 1300
+   "hold": 1700,
+   "label": "",
+   "line": "Checking the wiring, then each answer."
   },
   {
    "f": "05",
@@ -46,7 +54,9 @@
    "y": 77,
    "step": 2,
    "click": false,
-   "hold": 2200
+   "hold": 3200,
+   "label": "",
+   "line": "FAIL: 5 errors, 3 warnings, 0 of 1 tests passed."
   },
   {
    "f": "06",
@@ -54,7 +64,9 @@
    "y": 293,
    "step": 2,
    "click": true,
-   "hold": 2000
+   "hold": 3000,
+   "label": "word_count → #1",
+   "line": "Each failed answer points to the card that fixes it."
   },
   {
    "f": "07",
@@ -62,7 +74,9 @@
    "y": 305,
    "step": 3,
    "click": true,
-   "hold": 2400
+   "hold": 3800,
+   "label": "Copy",
+   "line": "Expected 11, got the variable’s name. Here is what to type."
   },
   {
    "f": "08",
@@ -70,7 +84,9 @@
    "y": 305,
    "step": 3,
    "click": false,
-   "hold": 2600
+   "hold": 3200,
+   "label": "Copied",
+   "line": "Paste it in Studio and run again."
   }
  ]
 }
