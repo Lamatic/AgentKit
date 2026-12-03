@@ -28,17 +28,17 @@ export function ProblemToggle() {
       </div>
 
       {!withFd ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">The run in Studio</div>
             <div className="flex items-center gap-2 text-2xl font-extrabold text-pass">
               <CheckCircle2 className="h-6 w-6" /> Success
             </div>
             <p className="text-sm text-muted-foreground">Word Count · 7 steps · every step test passed</p>
           </div>
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+          <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">What the caller gets</div>
-            <pre className="overflow-x-auto rounded-lg border border-fail/40 bg-fail-soft px-3 py-2.5 font-mono text-[13px] text-fail">{`{ "word_count": "${LIT}" }`}</pre>
+            <pre className="whitespace-pre-wrap rounded-lg border border-fail/40 bg-fail-soft px-3 py-2.5 font-mono text-[13px] text-fail [overflow-wrap:anywhere]">{`{ "word_count": "${LIT}" }`}</pre>
             <p className="text-sm">
               Expected <code className="rounded bg-muted px-1.5 font-mono font-semibold">11</code>. Nothing turned red.
             </p>
