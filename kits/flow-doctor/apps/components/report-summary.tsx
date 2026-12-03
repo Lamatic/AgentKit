@@ -5,7 +5,7 @@ import { CheckCircle2, ClipboardCopy, Download, FileWarning, XCircle } from "luc
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { overallStatus, reportToMarkdown } from "@/lib/eval"
-import { plural, reportFileName, summaryLine, TESTS_SKIPPED } from "@/lib/format"
+import { countLabel, plural, reportFileName, summaryLine, TESTS_SKIPPED } from "@/lib/format"
 import type { DoctorReport } from "@/lib/types"
 
 export function ReportSummary({ report }: { report: DoctorReport }) {
@@ -59,9 +59,9 @@ export function ReportSummary({ report }: { report: DoctorReport }) {
           <div className="mt-3 flex flex-wrap gap-2">
             {audit ? (
               <>
-                <Stat label="Errors" value={audit.summary.errors} tone={audit.summary.errors ? "bad" : "muted"} />
-                <Stat label="Warnings" value={audit.summary.warnings} tone={audit.summary.warnings ? "warn" : "muted"} />
-                <Stat label="Rules run" value={audit.summary.rulesRun} tone="muted" />
+                <Stat label={countLabel(audit.summary.errors, "Error", "Errors")} value={audit.summary.errors} tone={audit.summary.errors ? "bad" : "muted"} />
+                <Stat label={countLabel(audit.summary.warnings, "Warning", "Warnings")} value={audit.summary.warnings} tone={audit.summary.warnings ? "warn" : "muted"} />
+                <Stat label={countLabel(audit.summary.rulesRun, "Rule run", "Rules run")} value={audit.summary.rulesRun} tone="muted" />
               </>
             ) : (
               <Stat label="Wiring" value="Not checked" tone="muted" />

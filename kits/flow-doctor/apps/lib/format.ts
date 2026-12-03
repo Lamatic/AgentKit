@@ -23,6 +23,11 @@ export function runBlocker(input: { hasFlow: boolean; flowId: string; testsText:
   return "Upload a flow, or add a flow ID and test cases."
 }
 
+/** A label that agrees with its count: countLabel(1, "Error", "Errors") -> "Error". */
+export function countLabel(n: number, one: string, many: string): string {
+  return n === 1 ? one : many
+}
+
 /** "1 error", "2 errors". */
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`

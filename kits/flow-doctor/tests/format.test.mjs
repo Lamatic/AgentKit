@@ -2,7 +2,7 @@
 // Run: node --test "tests/*.test.mjs"
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plural, countsLine, reportFileName, testLines, lineParts, flowRunError, summaryLine, shortId, TESTS_SKIPPED, runBlocker, WIRING_NOT_CHECKED } from "../apps/lib/format.ts";
+import { plural, countsLine, reportFileName, testLines, lineParts, flowRunError, summaryLine, shortId, TESTS_SKIPPED, runBlocker, WIRING_NOT_CHECKED, countLabel } from "../apps/lib/format.ts";
 
 const audit = (status, errors = 0, warnings = 0, rulesRun = 9) => ({
   status,
@@ -103,4 +103,12 @@ test("a tests-only run makes no claim about the wiring", () => {
   const t = (status) => ({ status });
   assert.equal(summaryLine({ audit: null, tests: [t("pass"), t("fail")] }), WIRING_NOT_CHECKED);
   assert.equal(summaryLine({ audit: null, tests: [t("pass")] }), WIRING_NOT_CHECKED);
+});
+
+test("stat labels use the singular for one", () => {
+  assert.equal(countLabel(1, "Error", "Errors"), "Error");
+  assert.equal(countLabel(0, "Error", "Errors"), "Errors");
+  assert.equal(countLabel(2, "Warning", "Warnings"), "Warnings");
+  assert.equal(countLabel(1, "Rule run", "Rules run"), "Rule run");
+  assert.equal(countLabel(9, "Rule run", "Rules run"), "Rules run");
 });
