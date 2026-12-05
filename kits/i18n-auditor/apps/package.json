@@ -1,0 +1,32 @@
+{
+  "name": "i18n-auditor",
+  "author": "Manmohan Radhesham Zanwar",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lamatic/AgentKit"
+  },
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "start": "next start",
+    "test": "node --experimental-strip-types --no-warnings --test lib/tokens.test.ts lib/parse.test.ts lib/checks.test.ts lib/verify.test.ts"
+  },
+  "dependencies": {
+    "@vercel/analytics": "2.0.1",
+    "lucide-react": "1.52.0",
+    "next": "16.3.8",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.9",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "postcss": "^8.5",
+    "tailwindcss": "^4.1.9",
+    "typescript": "^5"
+  }
+}

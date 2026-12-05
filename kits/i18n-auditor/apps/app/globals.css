@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f7f5;
+  --foreground: #1c1f23;
+  --muted: #646b73;
+  --card: #ffffff;
+  --border: #e2e2dd;
+  --primary: #1f5f8b;
+  --primary-soft: #e6eff6;
+  --error: #b42318;
+  --error-soft: #fdecea;
+  --warn: #9a5b00;
+  --warn-soft: #fdf3e1;
+  --ok: #217a4b;
+  --ok-soft: #e7f4ec;
+  --token: #6b3fa0;
+  --token-soft: #f1ebf8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121416;
+    --foreground: #e7e9ec;
+    --muted: #9aa1a9;
+    --card: #1a1d20;
+    --border: #2c3035;
+    --primary: #6fb0de;
+    --primary-soft: #1b2b38;
+    --error: #f2877c;
+    --error-soft: #3a1d1a;
+    --warn: #f0b45a;
+    --warn-soft: #36290f;
+    --ok: #6fcf97;
+    --ok-soft: #16301f;
+    --token: #c4a2ec;
+    --token-soft: #2a2036;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-token: var(--token);
+  --color-token-soft: var(--token-soft);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-border bg-card p-4;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium;
+  }
+  .input {
+    @apply w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/25;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-background disabled:opacity-50;
+  }
+}
