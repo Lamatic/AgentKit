@@ -14,7 +14,7 @@ import { buildEnvelope, listFlows, normalizePaths, type KitFile } from "@/lib/en
 import { BROKEN_EXAMPLE, EXAMPLE_TESTS, FIXED_EXAMPLE } from "@/lib/examples"
 import { cn } from "@/lib/utils"
 import { plural, runBlocker } from "@/lib/format"
-import { MAX_FILE_BYTES, readDrop, TEXT_FILE, type DropEntry } from "@/lib/drop"
+import { keepFile, readDrop, type DropEntry } from "@/lib/drop"
 import type { AuditEnvelope, DoctorReport } from "@/lib/types"
 
 type Mode = "upload" | "paste"
@@ -70,7 +70,7 @@ export default function FlowDoctorPage() {
 
   const onFolder = async (e: ChangeEvent<HTMLInputElement>) => {
     const list = Array.from(e.target.files ?? [])
-    const picked = list.filter((f) => TEXT_FILE.test(f.name) && f.size <= MAX_FILE_BYTES && !f.webkitRelativePath.includes("node_modules/"))
+    const picked = list.filter((f) => keepFile(f.webkitRelativePath || f.name, f.size))
     const read = await Promise.all(picked.map(async (f) => ({ path: f.webkitRelativePath || f.name, content: await f.text() })))
     if (testsText === exampleTests) setTestsText("")
     applyFiles(read, list[0]?.webkitRelativePath.split("/")[0] ?? "")

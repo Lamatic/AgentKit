@@ -52,6 +52,12 @@ test("the picker's filters apply: text types only, size cap, no node_modules", (
   assert.equal(keepFile("kit/logo.png", 10), false);
   assert.equal(keepFile("kit/apps/node_modules/x.js", 10), false);
   assert.equal(keepFile("kit/big.json", 2_000_001), false);
+  assert.equal(keepFile("kit/apps/.next/server/app/page.js", 10), false);
+  assert.equal(keepFile("kit/.git/config.json", 10), false);
+  assert.equal(keepFile("kit/.github/notes.md", 10), true);
+  assert.equal(keepFile("kit/agit/notes.md", 10), true);
+  assert.equal(keepFile("kit/xnext/notes.md", 10), true);
+  assert.equal(keepFile("kit/old.git/notes.md", 10), true);
 });
 
 test("a single loose flow file is offered for the paste box", async () => {
@@ -72,4 +78,10 @@ test("node_modules is never opened (a real kit's apps/node_modules holds thousan
   const trap = { isFile: false, isDirectory: true, name: "node_modules", createReader: () => { throw new Error("opened node_modules"); } };
   const got = await readDrop([dir("kit", [dir("flows", [file("a.ts")]), dir("apps", [trap])])]);
   assert.deepEqual(got.files.map((f) => f.path), ["kit/flows/a.ts"]);
+});
+
+test(".next and .git are never opened either (a built app's .next is mostly JS under 2 MB)", async () => {
+  const trap = (name) => ({ isFile: false, isDirectory: true, name, createReader: () => { throw new Error("opened " + name); } });
+  const got = await readDrop([dir("kit", [dir("flows", [file("a.ts")]), trap(".git"), dir("apps", [trap(".next"), file("package.json", "{}")])])]);
+  assert.deepEqual(got.files.map((f) => f.path).sort(), ["kit/apps/package.json", "kit/flows/a.ts"]);
 });

@@ -5,9 +5,14 @@
 export const TEXT_FILE = /\.(ts|tsx|js|mjs|json|md|txt)$/i
 export const MAX_FILE_BYTES = 2_000_000
 
-/** The folder picker's filter: text files under the size cap, nothing from node_modules. */
+/** Folders that are never part of an export: installed packages, a built app, git history. */
+const SKIP_DIRS = ["node_modules", ".next", ".git"]
+// The same names as SKIP_DIRS, matched as whole path segments.
+const SKIPPED = /(^|\/)(node_modules|\.next|\.git)\//
+
+/** The filter for picked and dropped files: text files under the size cap, nothing in SKIP_DIRS. */
 export function keepFile(path: string, size: number): boolean {
-  return TEXT_FILE.test(path) && size <= MAX_FILE_BYTES && !path.includes("node_modules/")
+  return TEXT_FILE.test(path) && size <= MAX_FILE_BYTES && !SKIPPED.test(path)
 }
 
 /** The parts of FileSystemEntry this reads (what DataTransferItem.webkitGetAsEntry returns). */
@@ -41,7 +46,7 @@ async function children(e: DropEntry): Promise<DropEntry[]> {
 
 async function walk(e: DropEntry, path: string, out: { path: string; content: string }[]): Promise<void> {
   if (e.isDirectory) {
-    if (e.name === "node_modules") return // every file under it is filtered out anyway
+    if (SKIP_DIRS.includes(e.name)) return // every file under it is filtered out anyway
     for (const c of await children(e)) await walk(c, `${path}/${c.name}`, out)
     return
   }
