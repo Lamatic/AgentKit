@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  /* Lab Report palette (design book, Option A). Light first; dark follows the OS below. */
+  --background: #F3F6F7;
+  --foreground: #12202B;
+  --card: #FFFFFF;
+  --card-foreground: #12202B;
+  --popover: #FFFFFF;
+  --popover-foreground: #12202B;
+  --primary: #12202B;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EDF1F3;
+  --secondary-foreground: #12202B;
+  --muted: #EDF1F3;
+  --muted-foreground: #506070;
+  --accent: #E2F1EE;
+  --accent-foreground: #12202B;
+  --destructive: #B4233A;
+  --destructive-foreground: #B4233A;
+  --border: #D5DCE1;
+  --input: #D5DCE1;
+  --ring: #0B7A71;
+  --radius: 0.625rem;
+  --field: #F7F9FA;
+  --code: #EDF1F3;
+  --brand: #0B7A71;
+  --brand-soft: #E2F1EE;
+  --stream: #4F5A86;
+  --stream-soft: #ECEEF7;
+  --fix: #EAF6F3;
+  --fix-rule: #9BD3C8;
+  --fail: #B4233A;
+  --fail-soft: #FBE9EC;
+  --warn: #8A5300;
+  --warn-soft: #FBF0DD;
+  --pass: #1E7445;
+  --pass-soft: #E4F3EA;
+  --btn-off: #E3E8EB;
+  --btn-off-ink: #5E6C77;
+  --tile: #12202B;
+  --mark: #FFFFFF;
+  --mark-dot: #4FD1BF;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0C1318;
+    --foreground: #E5ECF0;
+    --card: #121B22;
+    --card-foreground: #E5ECF0;
+    --popover: #121B22;
+    --popover-foreground: #E5ECF0;
+    --primary: #E5ECF0;
+    --primary-foreground: #0C1318;
+    --secondary: #1A262E;
+    --secondary-foreground: #E5ECF0;
+    --muted: #1A262E;
+    --muted-foreground: #9AA9B5;
+    --accent: #12312D;
+    --accent-foreground: #E5ECF0;
+    --destructive: #FF8A99;
+    --destructive-foreground: #FF8A99;
+    --border: #26333D;
+    --input: #26333D;
+    --ring: #4FD1BF;
+    --field: #0F181E;
+    --code: #1A262E;
+    --brand: #4FD1BF;
+    --brand-soft: #12312D;
+    --stream: #AEB6EE;
+    --stream-soft: #1C2138;
+    --fix: #10292A;
+    --fix-rule: #24575A;
+    --fail: #FF8A99;
+    --fail-soft: #3A1A20;
+    --warn: #F2BD55;
+    --warn-soft: #352812;
+    --pass: #66D69A;
+    --pass-soft: #15301F;
+    --btn-off: #1C2830;
+    --btn-off-ink: #8797A3;
+    --tile: #E5ECF0;
+    --mark: #0C1318;
+    --mark-dot: #0B7A71;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-atkinson), "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-field: var(--field);
+  --color-code: var(--code);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-stream: var(--stream);
+  --color-stream-soft: var(--stream-soft);
+  --color-fix: var(--fix);
+  --color-fix-rule: var(--fix-rule);
+  --color-fail: var(--fail);
+  --color-fail-soft: var(--fail-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-pass: var(--pass);
+  --color-pass-soft: var(--pass-soft);
+  --color-btn-off: var(--btn-off);
+  --color-btn-off-ink: var(--btn-off-ink);
+  --color-tile: var(--tile);
+  --color-mark: var(--mark);
+  --color-mark-dot: var(--mark-dot);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
