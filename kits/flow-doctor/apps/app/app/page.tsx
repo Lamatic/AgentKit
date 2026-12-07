@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react"
 import { AlertCircle, ChevronDown, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -14,12 +14,11 @@ import { buildEnvelope, listFlows, normalizePaths, type KitFile } from "@/lib/en
 import { BROKEN_EXAMPLE, EXAMPLE_TESTS, FIXED_EXAMPLE } from "@/lib/examples"
 import { cn } from "@/lib/utils"
 import { plural, runBlocker } from "@/lib/format"
+import { MAX_FILE_BYTES, readDrop, TEXT_FILE, type DropEntry } from "@/lib/drop"
 import type { AuditEnvelope, DoctorReport } from "@/lib/types"
 
 type Mode = "upload" | "paste"
 
-const TEXT_FILE = /\.(ts|tsx|js|mjs|json|md|txt)$/i
-const MAX_FILE_BYTES = 2_000_000
 
 export default function FlowDoctorPage() {
   const [mode, setMode] = useState<Mode>("upload")
@@ -77,6 +76,51 @@ export default function FlowDoctorPage() {
     applyFiles(read, list[0]?.webkitRelativePath.split("/")[0] ?? "")
   }
 
+  // Drag and drop onto the Flow panel: a folder loads as if picked, a single .ts flow goes to Paste.
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
+  const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files")
+  const onDragEnter = (e: DragEvent) => {
+    if (!carriesFiles(e) || isLoading) return
+    e.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+  const onDragOver = (e: DragEvent) => {
+    if (!carriesFiles(e) || isLoading) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = "copy"
+  }
+  const onDragLeave = (e: DragEvent) => {
+    if (!carriesFiles(e)) return
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+  const onDrop = async (e: DragEvent) => {
+    if (!carriesFiles(e)) return
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    if (isLoading) return
+    // Entries must be taken during the event; the list is gone after the first await.
+    const entries = Array.from(e.dataTransfer.items)
+      .map((item) => item.webkitGetAsEntry?.())
+      .filter(Boolean) as unknown as DropEntry[]
+    const dropped = await readDrop(entries)
+    if (dropped.kind === "folder") {
+      if (testsText === exampleTests) setTestsText("")
+      setMode("upload")
+      applyFiles(dropped.files, dropped.label)
+    } else if (dropped.kind === "flow-file") {
+      clearResult()
+      setMode("paste")
+      setPasted(dropped.files[0].content)
+    } else {
+      clearResult()
+      setRunError(dropped.message)
+    }
+  }
+
   const loadExample = (variant: "broken" | "fixed") => {
     setMode("upload")
     applyFiles(variant === "broken" ? BROKEN_EXAMPLE : FIXED_EXAMPLE, `${variant} example`)
@@ -132,9 +176,15 @@ export default function FlowDoctorPage() {
       <main className="relative mx-auto grid max-w-6xl gap-6 px-6 py-8 lg:grid-cols-[400px_1fr]">
         {/* Input */}
         <section className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div
+            onDragEnter={onDragEnter}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+            className={cn("rounded-2xl border border-border bg-card p-5 shadow-sm transition-shadow", dragging && "ring-2 ring-brand/40")}
+          >
             <h2 className="text-sm font-semibold">Flow</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Export your flow from Studio (⋮ → Export), then upload the folder.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Export your flow from Studio (⋮ → Export), then upload or drop the folder.</p>
 
             <div className="mt-4 space-y-5">
               <div className="grid grid-cols-2 gap-2" role="tablist">
@@ -163,9 +213,12 @@ export default function FlowDoctorPage() {
                 <div className="space-y-2">
                   <label
                     htmlFor="folder"
-                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border bg-field px-3 py-3 text-sm text-muted-foreground hover:text-foreground"
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-3 text-sm hover:text-foreground",
+                      dragging ? "border-brand bg-brand-soft text-foreground" : "border-border bg-field text-muted-foreground",
+                    )}
                   >
-                    {folderLabel ? `${folderLabel} · ${plural(files.length, "file")}` : "Choose folder…"}
+                    {dragging ? "Drop the folder here" : folderLabel ? `${folderLabel} · ${plural(files.length, "file")}` : "Choose folder…"}
                   </label>
                   <input
                     id="folder"
