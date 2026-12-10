@@ -1,0 +1,29 @@
+{
+  "name": "bidlock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BidLock: evidence-locked RFP compliance matrix built on Lamatic flows",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "lamatic": "^0.4.1",
+    "mammoth": "^1.11.0",
+    "next": "^16.0.7",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "server-only": "^0.0.1",
+    "unpdf": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}

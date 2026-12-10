@@ -1,0 +1,235 @@
+"use server";
+
+import { ConfigError, field, runFlow } from "@/lib/lamatic-client";
+import { prioritizeGaps } from "@/lib/scoring";
+import { chunkDocument, mapLimit, normalizeKey } from "@/lib/text";
+import type {
+  ActionResult,
+  Assessment,
+  ExtractResult,
+  ExtractStats,
+  Fix,
+  LockStats,
+  RejectedRequirement,
+  RemediationResult,
+  RemediationSummary,
+  Requirement,
+  TraceResult,
+} from "@/lib/types";
+
+const MAX_DOC_CHARS = 150_000;
+const TRACE_BATCH = 8;
+const FIX_BATCH = 5;
+const MAX_FIXES = 15;
+const CONCURRENCY = 3;
+
+function fail(error: unknown): { ok: false; error: string } {
+  if (error instanceof ConfigError) return { ok: false, error: error.message };
+  const message = error instanceof Error ? error.message : String(error);
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED/i.test(message)) {
+    return { ok: false, error: "Could not reach Lamatic. Check LAMATIC_API_URL and your network connection." };
+  }
+  return { ok: false, error: message };
+}
+
+function checkLength(label: string, text: string) {
+  if (!text.trim()) throw new Error(`The ${label} is empty. Paste its text or upload a PDF, DOCX or TXT file.`);
+  if (text.length > MAX_DOC_CHARS) {
+    throw new Error(`The ${label} is ${text.length.toLocaleString()} characters; BidLock accepts up to ${MAX_DOC_CHARS.toLocaleString()}.`);
+  }
+}
+
+/** Stage 1: shred the RFP into traceable requirements (chunked, in parallel). */
+export async function extractRequirements(rfpText: string, rfpTitle: string): Promise<ActionResult<ExtractResult>> {
+  try {
+    checkLength("RFP", rfpText);
+    const chunks = chunkDocument(rfpText);
+    const parts = await mapLimit(chunks, CONCURRENCY, async (chunk) => {
+      const result = await runFlow(
+        "bidlock-extract-requirements",
+        { rfp_text: chunk.text, rfp_title: rfpTitle || "Untitled RFP" },
+        (r) => field<{ extracted?: number }>(r, "stats", {}).extracted === 0 && chunk.text.trim().length > 200,
+      );
+      return {
+        offset: chunk.offset,
+        requirements: field<Requirement[]>(result, "requirements", []),
+        rejected: field<RejectedRequirement[]>(result, "rejected", []),
+        stats: field<Partial<ExtractStats>>(result, "stats", {}),
+      };
+    });
+
+    const seen = new Set<string>();
+    const requirements: Requirement[] = [];
+    const rejected: RejectedRequirement[] = [];
+    let extracted = 0;
+    let corrected = 0;
+    for (const part of parts) {
+      extracted += part.stats.extracted ?? part.requirements.length + part.rejected.length;
+      rejected.push(...part.rejected);
+      for (const r of part.requirements) {
+        const key = normalizeKey(r.requirement);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (r.obligation_corrected) corrected++;
+        requirements.push({
+          ...r,
+          source: { ...r.source, start: r.source.start + part.offset, end: r.source.end + part.offset },
+        });
+      }
+    }
+    requirements.sort((a, b) => a.source.start - b.source.start);
+    requirements.forEach((r, i) => (r.id = `R${String(i + 1).padStart(3, "0")}`));
+
+    if (!requirements.length) {
+      throw new Error("No traceable requirements were found. Check that the RFP text contains its obligations (shall, must, should…).");
+    }
+    const count = (o: Requirement["obligation"]) => requirements.filter((r) => r.obligation === o).length;
+    return {
+      ok: true,
+      data: {
+        requirements,
+        rejected,
+        chunks: chunks.length,
+        stats: {
+          extracted,
+          traced: requirements.length,
+          rejected: rejected.length,
+          obligations_corrected: corrected,
+          mandatory: count("mandatory"),
+          desirable: count("desirable"),
+          informational: count("informational"),
+        },
+      },
+    };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Stages 2–3: trace each requirement to proposal evidence; the flow's Evidence Lock verifies every quote. */
+export async function traceEvidence(requirements: Requirement[], proposalText: string): Promise<ActionResult<TraceResult>> {
+  try {
+    checkLength("proposal", proposalText);
+    const batches: Requirement[][] = [];
+    for (let i = 0; i < requirements.length; i += TRACE_BATCH) batches.push(requirements.slice(i, i + TRACE_BATCH));
+
+    const parts = await mapLimit(batches, CONCURRENCY, async (batch) => {
+      const slim = batch.map((r) => ({
+        id: r.id,
+        clause_ref: r.clause_ref,
+        requirement: r.requirement,
+        obligation: r.obligation,
+        rfp_text: r.source.quote,
+      }));
+      // Every requirement coming back "not_assessed" means the model produced nothing.
+      const result = await runFlow(
+        "bidlock-trace-evidence",
+        { requirements: JSON.stringify(slim), proposal_text: proposalText },
+        (r) => (field<Partial<LockStats>>(r, "lock", {}).not_assessed ?? 0) >= batch.length,
+      );
+      return {
+        matrix: field<Assessment[]>(result, "matrix", []),
+        lock: field<Partial<LockStats>>(result, "lock", {}),
+      };
+    });
+
+    const lock: LockStats = { quotes_claimed: 0, quotes_verified: 0, quotes_rejected: 0, verdicts_downgraded: 0, not_assessed: 0 };
+    const matrix: Assessment[] = [];
+    for (const part of parts) {
+      matrix.push(...part.matrix);
+      for (const key of Object.keys(lock) as (keyof LockStats)[]) lock[key] += part.lock[key] ?? 0;
+    }
+    return { ok: true, data: { matrix, lock, batches: batches.length } };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Stage 4: draft guarded fixes for the highest-priority gaps. */
+export async function draftRemediation(
+  requirements: Requirement[],
+  matrix: Assessment[],
+  proposalText: string,
+  rfpTitle: string,
+  snapshot: string,
+): Promise<ActionResult<RemediationResult>> {
+  try {
+    const byId = new Map(requirements.map((r) => [r.id, r]));
+    const ordered = prioritizeGaps(requirements, matrix);
+    const selected = ordered.slice(0, MAX_FIXES);
+    if (!selected.length) {
+      return {
+        ok: true,
+        data: { fixes: [], summary: { headline: "", top_risks: [], win_themes: [] }, guard: { fixes_checked: 0, specifics_flagged: 0 }, skipped: 0 },
+      };
+    }
+
+    const batches: Assessment[][] = [];
+    for (let i = 0; i < selected.length; i += FIX_BATCH) batches.push(selected.slice(i, i + FIX_BATCH));
+
+    const parts = await mapLimit(batches, CONCURRENCY, async (batch) => {
+      const gaps = batch.map((m) => {
+        const r = byId.get(m.id)!;
+        return { id: m.id, requirement: r.requirement, source_quote: r.source.quote, obligation: r.obligation, status: m.status, gap: m.gap };
+      });
+      const result = await runFlow(
+        "bidlock-draft-remediation",
+        { gaps: JSON.stringify(gaps), proposal_text: proposalText, rfp_title: rfpTitle || "Untitled RFP", snapshot },
+        (r) => field<Fix[]>(r, "fixes", []).length === 0,
+      );
+      return {
+        fixes: field<Fix[]>(result, "fixes", []),
+        summary: field<RemediationSummary>(result, "summary", { headline: "", top_risks: [], win_themes: [] }),
+        guard: field<{ fixes_checked?: number; specifics_flagged?: number }>(result, "guard", {}),
+      };
+    });
+
+    // The first batch holds the most severe gaps, so its summary leads.
+    const summary = parts[0].summary;
+    return {
+      ok: true,
+      data: {
+        fixes: parts.flatMap((p) => p.fixes),
+        summary,
+        guard: {
+          fixes_checked: parts.reduce((n, p) => n + (p.guard.fixes_checked ?? 0), 0),
+          specifics_flagged: parts.reduce((n, p) => n + (p.guard.specifics_flagged ?? 0), 0),
+        },
+        skipped: ordered.length - selected.length,
+      },
+    };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Reads text out of an uploaded PDF, DOCX, TXT or Markdown file. */
+export async function readDocument(formData: FormData): Promise<ActionResult<{ name: string; text: string }>> {
+  try {
+    const file = formData.get("file");
+    if (!(file instanceof File)) throw new Error("No file was received.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("Files up to 10 MB are supported.");
+    const name = file.name;
+    const lower = name.toLowerCase();
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let text: string;
+    if (lower.endsWith(".pdf")) {
+      const { extractText, getDocumentProxy } = await import("unpdf");
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      const out = await extractText(pdf, { mergePages: false });
+      text = (Array.isArray(out.text) ? out.text : [out.text]).join("\n\n");
+    } else if (lower.endsWith(".docx")) {
+      const mammoth = await import("mammoth");
+      text = (await mammoth.extractRawText({ buffer })).value;
+    } else if (/\.(txt|md|markdown|text)$/.test(lower)) {
+      text = buffer.toString("utf8");
+    } else {
+      throw new Error("Upload a PDF, DOCX, TXT or Markdown file.");
+    }
+    text = text.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
+    if (!text) throw new Error(`No text could be read from ${name}. If it is a scanned PDF, run OCR first.`);
+    return { ok: true, data: { name, text } };
+  } catch (error) {
+    return fail(error);
+  }
+}
