@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { draftRemediation, extractRequirements, readDocument, traceEvidence } from "@/actions/orchestrate";
 import { score } from "@/lib/scoring";
 import { download, toCsv } from "@/lib/export";
@@ -51,7 +51,14 @@ export default function Workbench() {
   const [extract, setExtract] = useState<ExtractResult | null>(null);
   const [trace, setTrace] = useState<TraceResult | null>(null);
   const [remediation, setRemediation] = useState<RemediationResult | null>(null);
-  const [focusId, setFocusId] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
+  const pickRequirement = useCallback((id: string) => setFocus((f) => ({ id, seq: (f?.seq ?? 0) + 1 })), []);
+  // Uploads in flight, and a per-document token so a slow read can never
+  // overwrite a newer selection (another upload, the sample, or typed text).
+  const [reading, setReading] = useState<{ rfp: number; proposal: number }>({ rfp: 0, proposal: 0 });
+  const readToken = useRef({ rfp: 0, proposal: 0 });
+  // Title as it was when the current results were produced.
+  const [analysedTitle, setAnalysedTitle] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const resultsRef = useRef<HTMLDivElement>(null);
   // Snapshot of the proposal the current results were computed against, so
@@ -73,6 +80,8 @@ export default function Workbench() {
   const patch = (id: StageId, s: Partial<StageState>) => setStages((prev) => ({ ...prev, [id]: { ...prev[id], ...s } }));
 
   async function loadSample() {
+    readToken.current.rfp++;
+    readToken.current.proposal++;
     const [rfp, proposal] = await Promise.all([
       fetch("/samples/rfp-larkspur-311.md").then((r) => r.text()),
       fetch("/samples/proposal-halcyon.md").then((r) => r.text()),
@@ -85,26 +94,40 @@ export default function Workbench() {
 
   async function upload(which: "rfp" | "proposal", file: File) {
     setError(null);
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await readDocument(fd);
-    if (!res.ok) return setError(res.error);
-    if (which === "rfp") {
-      setRfpText(res.data.text);
-      if (!rfpTitle) setRfpTitle(titleFrom(res.data.text));
-    } else setProposalText(res.data.text);
-    setFiles((f) => ({ ...f, [which]: res.data.name }));
+    const token = ++readToken.current[which];
+    setReading((r) => ({ ...r, [which]: r[which] + 1 }));
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await readDocument(fd);
+      if (token !== readToken.current[which]) return; // a newer selection won
+      if (!res.ok) return setError(res.error);
+      if (which === "rfp") {
+        setRfpText(res.data.text);
+        setRfpTitle((t) => t || titleFrom(res.data.text));
+      } else setProposalText(res.data.text);
+      setFiles((f) => ({ ...f, [which]: res.data.name }));
+    } finally {
+      setReading((r) => ({ ...r, [which]: r[which] - 1 }));
+    }
+  }
+
+  function typeText(which: "rfp" | "proposal", value: string) {
+    readToken.current[which]++; // typing supersedes any read still in flight
+    if (which === "rfp") setRfpText(value);
+    else setProposalText(value);
   }
 
   async function run() {
     const title = rfpTitle.trim() || titleFrom(rfpText);
+    setAnalysedTitle(title);
     setRunning(true);
     setEditing(false);
     setError(null);
     setExtract(null);
     setTrace(null);
     setRemediation(null);
-    setFocusId(null);
+    setFocus(null);
     setStages(initialStages());
     setAnalysedProposal(proposalText);
     setAnalysedRfp(rfpText);
@@ -176,7 +199,8 @@ export default function Workbench() {
     }
   }
 
-  const canRun = rfpText.trim().length > 0 && proposalText.trim().length > 0 && !running;
+  const readsPending = reading.rfp > 0 || reading.proposal > 0;
+  const canRun = rfpText.trim().length > 0 && proposalText.trim().length > 0 && !running && !readsPending;
   const started = stages.extract.status !== "waiting";
 
   return (
@@ -210,21 +234,23 @@ export default function Workbench() {
             </label>
 
             <div className="docs">
-              <DocField label="RFP" hint="The tender or request for proposal" value={rfpText} onChange={setRfpText} fileName={files.rfp} onFile={(f) => upload("rfp", f)} />
-              <DocField label="Your proposal" hint="The draft you plan to submit" value={proposalText} onChange={setProposalText} fileName={files.proposal} onFile={(f) => upload("proposal", f)} />
+              <DocField label="RFP" hint="The tender or request for proposal" value={rfpText} onChange={(v) => typeText("rfp", v)} fileName={files.rfp} onFile={(f) => upload("rfp", f)} />
+              <DocField label="Your proposal" hint="The draft you plan to submit" value={proposalText} onChange={(v) => typeText("proposal", v)} fileName={files.proposal} onFile={(f) => upload("proposal", f)} />
             </div>
 
             <div className="run-row">
               <button type="button" className="primary" onClick={run} disabled={!canRun}>
                 Check compliance
               </button>
-              <span className="run-hint">Usually 30 to 90 seconds, depending on document length and model.</span>
+              <span className="run-hint">
+                {readsPending ? "Reading your file…" : "Usually 30 to 90 seconds, depending on document length and model."}
+              </span>
             </div>
           </section>
         ) : (
           <section className="inputs-collapsed" aria-label="Documents being checked">
             <p>
-              <strong>{rfpTitle || titleFrom(analysedRfp) || "RFP"}</strong> ({n(analysedRfp.length)} characters) against your proposal (
+              <strong>{analysedTitle || titleFrom(analysedRfp) || "RFP"}</strong> ({n(analysedRfp.length)} characters) against your proposal (
               {n(analysedProposal.length)} characters)
             </p>
             <button type="button" className="link-button" onClick={() => setEditing(true)} disabled={running}>
@@ -280,11 +306,14 @@ export default function Workbench() {
                   ].filter(Boolean).join(", ")}). Evaluators can rule the bid non-responsive for this.`}
                 {card.verdict === "fix" &&
                   `Every mandatory requirement is addressed, but ${plural(card.mandatory.partial, "mandatory requirement")} ${card.mandatory.partial === 1 ? "is" : "are"} only partly covered.`}
-                {card.verdict === "ready" && "Every mandatory requirement is met with verified evidence."} Weighted readiness is {card.readiness}%.
+                {card.verdict === "ready" &&
+                  (card.mandatory.verify > 0
+                    ? "Every mandatory requirement that proposal text can show is met with verified evidence."
+                    : "Every mandatory requirement is met with verified evidence.")} Weighted readiness is {card.readiness}%.
                 {card.counts.verify > 0 && ` ${plural(card.counts.verify, "submission rule")} also ${card.counts.verify === 1 ? "needs" : "need"} a check by hand.`}
               </p>
 
-              <Strip requirements={extract.requirements} matrix={trace.matrix} counts={card.counts} onPick={setFocusId} />
+              <Strip requirements={extract.requirements} matrix={trace.matrix} counts={card.counts} onPick={pickRequirement} />
 
               <div className="receipt">
                 <LockMark small />
@@ -331,7 +360,7 @@ export default function Workbench() {
                   onClick={() =>
                     download(
                       "bidlock-run.json",
-                      JSON.stringify({ rfp_title: rfpTitle, score: card, extract, trace, remediation }, null, 2),
+                      JSON.stringify({ rfp_title: analysedTitle, score: card, extract, trace, remediation }, null, 2),
                       "application/json",
                     )
                   }
@@ -348,7 +377,7 @@ export default function Workbench() {
               matrix={trace?.matrix ?? null}
               fixes={remediation?.fixes ?? []}
               proposal={analysedProposal}
-              focusId={focusId}
+              focus={focus}
               drafting={stages.draft.status === "active"}
             />
           )}

@@ -50,7 +50,11 @@ function lockNormalize(text) {
       norm += " "; map.push(i); lastSpace = true;
       continue;
     }
-    norm += ch.toLowerCase(); map.push(i); lastSpace = false;
+    // Some characters lowercase to more than one UTF-16 unit (e.g. "\u0130").
+    // Record the source offset once per emitted unit so map stays aligned.
+    const lower = ch.toLowerCase();
+    for (let u = 0; u < lower.length; u++) { norm += lower[u]; map.push(i); }
+    lastSpace = false;
   }
   if (norm.endsWith(" ")) { norm = norm.slice(0, -1); map.pop(); }
   return { norm, map, src };
@@ -93,6 +97,9 @@ function lockVerify(doc, quote) {
     if (!ok) continue;
     const start = doc.map[c];
     const end = doc.map[cursor - 1] + 1;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > doc.src.length || end <= start) {
+      return { verified: false, reason: "invalid_span" };
+    }
     return { verified: true, reason: segments.length > 1 ? "verified_with_ellipsis" : "verified", start, end, matchedText: doc.src.slice(start, end), occurrences: candidates.length };
   }
   return { verified: false, reason: candidates.length ? "segments_not_contiguous" : "not_found_in_source" };
@@ -128,6 +135,14 @@ function lockParse(value) {
   return value;
 }
 
+// A model provider can fail inside a flow (e.g. "503 high demand") and the
+// node then outputs { error } instead of data. Surface it so the caller can
+// retry a real failure rather than treat it as a valid empty result.
+function lockUpstreamError(llm) {
+  if (llm && typeof llm === "object" && typeof llm.error === "string" && llm.error) return llm.error.slice(0, 300);
+  return null;
+}
+
 function lockText(value) {
   if (value == null) return "";
   if (typeof value === "string") return value === "[object Object]" ? "" : value;
@@ -148,6 +163,7 @@ const llm = lockParse({{InstructorLLMNode_shred.output}}) || {};
 const rfpText = lockText(trigger.rfp_text);
 const doc = lockNormalize(rfpText);
 const raw = Array.isArray(llm.requirements) ? llm.requirements : [];
+const upstreamError = lockUpstreamError(llm);
 
 const kept = [];
 const rejected = [];
@@ -167,15 +183,21 @@ for (const item of raw) {
   let obligation = OBLIGATIONS.includes(item.obligation) ? item.obligation : "informational";
   const claimed = obligation;
   const src = v.matchedText;
-  if (obligation !== "mandatory" && MANDATORY_SIGNAL.test(src)) obligation = "mandatory";
-  else if (obligation === "mandatory" && !MANDATORY_SIGNAL.test(src) && DESIRABLE_SIGNAL.test(src)) obligation = "desirable";
+  // Correct the model's label only when the source text is unambiguous: it
+  // contains binding verbs (shall, must, is required) or optional ones
+  // (should, may, preferred), not both. A shared sentence such as "shall X
+  // and should Y" holds two obligations, so the model's per-item label stands.
+  const binding = MANDATORY_SIGNAL.test(src);
+  const optional = DESIRABLE_SIGNAL.test(src);
+  if (binding && !optional && obligation !== "mandatory") obligation = "mandatory";
+  else if (optional && !binding && obligation === "mandatory") obligation = "desirable";
   if (obligation !== claimed) corrected++;
 
-  const key = lockNormalize(requirement).norm.replace(/[^a-z0-9 ]/g, "").slice(0, 140);
-  const spanKey = v.start + ":" + v.end;
-  if (seen.has(key) || seen.has(spanKey + key.slice(0, 40))) continue;
+  // Deduplicate on the complete normalized requirement, so requirements that
+  // share a prefix (or a source sentence) stay distinct.
+  const key = lockNormalize(requirement).norm.replace(/[^a-z0-9 ]/g, "").trim();
+  if (seen.has(key)) continue;
   seen.set(key, true);
-  seen.set(spanKey + key.slice(0, 40), true);
 
   kept.push({
     clause_ref: lockText(item.clause_ref).trim() || null,
@@ -200,6 +222,7 @@ output = {
     obligations_corrected: corrected,
     mandatory: kept.filter((r) => r.obligation === "mandatory").length,
     desirable: kept.filter((r) => r.obligation === "desirable").length,
-    informational: kept.filter((r) => r.obligation === "informational").length
+    informational: kept.filter((r) => r.obligation === "informational").length,
+    upstream_error: upstreamError
   }
 };

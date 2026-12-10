@@ -21,15 +21,15 @@ export default function Strip(props: {
           const status = displayStatus(r, byId.get(r.id)) ?? "missing";
           const label = `${r.clause_ref ? `Clause ${r.clause_ref}` : r.id}, ${r.obligation}, ${status === "note" ? "Note" : STATUS_LABEL[status]}: ${r.requirement}`;
           return (
-            <button
-              key={r.id}
-              type="button"
-              role="listitem"
-              className={`cell cell-${status} cell-${r.obligation}`}
-              title={label}
-              aria-label={label}
-              onClick={() => props.onPick(r.id)}
-            />
+            <span key={r.id} role="listitem" className="cell-slot">
+              <button
+                type="button"
+                className={`cell cell-${status} cell-${r.obligation}`}
+                title={label}
+                aria-label={label}
+                onClick={() => props.onPick(r.id)}
+              />
+            </span>
           );
         })}
       </div>

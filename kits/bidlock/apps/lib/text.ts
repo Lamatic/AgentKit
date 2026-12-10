@@ -27,10 +27,17 @@ export function chunkDocument(text: string, maxChars = 12000): { text: string; o
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
   async function worker() {
-    while (next < items.length) {
+    // Stop picking up queued items once any worker has failed.
+    while (!failed && next < items.length) {
       const i = next++;
-      results[i] = await fn(items[i], i);
+      try {
+        results[i] = await fn(items[i], i);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
@@ -38,5 +45,5 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, in
 }
 
 export function normalizeKey(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 140);
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }

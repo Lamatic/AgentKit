@@ -51,7 +51,11 @@ function lockNormalize(text) {
       norm += " "; map.push(i); lastSpace = true;
       continue;
     }
-    norm += ch.toLowerCase(); map.push(i); lastSpace = false;
+    // Some characters lowercase to more than one UTF-16 unit (e.g. "\u0130").
+    // Record the source offset once per emitted unit so map stays aligned.
+    const lower = ch.toLowerCase();
+    for (let u = 0; u < lower.length; u++) { norm += lower[u]; map.push(i); }
+    lastSpace = false;
   }
   if (norm.endsWith(" ")) { norm = norm.slice(0, -1); map.pop(); }
   return { norm, map, src };
@@ -94,6 +98,9 @@ function lockVerify(doc, quote) {
     if (!ok) continue;
     const start = doc.map[c];
     const end = doc.map[cursor - 1] + 1;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > doc.src.length || end <= start) {
+      return { verified: false, reason: "invalid_span" };
+    }
     return { verified: true, reason: segments.length > 1 ? "verified_with_ellipsis" : "verified", start, end, matchedText: doc.src.slice(start, end), occurrences: candidates.length };
   }
   return { verified: false, reason: candidates.length ? "segments_not_contiguous" : "not_found_in_source" };
@@ -129,6 +136,14 @@ function lockParse(value) {
   return value;
 }
 
+// A model provider can fail inside a flow (e.g. "503 high demand") and the
+// node then outputs { error } instead of data. Surface it so the caller can
+// retry a real failure rather than treat it as a valid empty result.
+function lockUpstreamError(llm) {
+  if (llm && typeof llm === "object" && typeof llm.error === "string" && llm.error) return llm.error.slice(0, 300);
+  return null;
+}
+
 function lockText(value) {
   if (value == null) return "";
   if (typeof value === "string") return value === "[object Object]" ? "" : value;
@@ -150,7 +165,7 @@ const assessments = Array.isArray(llm.assessments) ? llm.assessments : [];
 const byId = new Map();
 for (const a of assessments) if (a && a.id) byId.set(String(a.id).trim(), a);
 
-const lock = { quotes_claimed: 0, quotes_verified: 0, quotes_rejected: 0, verdicts_downgraded: 0, not_assessed: 0 };
+const lock = { quotes_claimed: 0, quotes_verified: 0, quotes_rejected: 0, verdicts_downgraded: 0, not_assessed: 0, upstream_error: lockUpstreamError(llm) };
 const matrix = [];
 
 for (const req of requirements) {

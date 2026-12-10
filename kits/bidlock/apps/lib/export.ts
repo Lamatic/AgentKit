@@ -1,8 +1,14 @@
 import type { Assessment, Fix, Requirement } from "./types";
 
+// Spreadsheet apps execute cells that start with these characters (CSV
+// injection), so such cells are quoted and prefixed with an apostrophe.
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 const cell = (v: unknown) => {
   const s = v == null ? "" : String(v);
-  return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : "") + s.replace(/"/g, '""')}"` : s;
+  const risky = FORMULA_START.test(s);
+  if (!risky && !/[",\n\r]/.test(s)) return s;
+  return `"${(risky ? "'" : "") + s.replace(/"/g, '""')}"`;
 };
 
 /** Compliance matrix as CSV, the format bid teams paste into their trackers. */

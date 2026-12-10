@@ -48,7 +48,9 @@ export async function extractRequirements(rfpText: string, rfpTitle: string): Pr
       const result = await runFlow(
         "bidlock-extract-requirements",
         { rfp_text: chunk.text, rfp_title: rfpTitle || "Untitled RFP" },
-        (r) => field<{ extracted?: number }>(r, "stats", {}).extracted === 0 && chunk.text.trim().length > 200,
+        // Retry only a real provider failure. A chunk with no requirements in it
+        // (background text) is a valid empty result.
+        (r) => Boolean(field<{ upstream_error?: string | null }>(r, "stats", {}).upstream_error),
       );
       return {
         offset: chunk.offset,
@@ -125,7 +127,10 @@ export async function traceEvidence(requirements: Requirement[], proposalText: s
       const result = await runFlow(
         "bidlock-trace-evidence",
         { requirements: JSON.stringify(slim), proposal_text: proposalText },
-        (r) => (field<Partial<LockStats>>(r, "lock", {}).not_assessed ?? 0) >= batch.length,
+        (r) => {
+          const lock = field<Partial<LockStats> & { upstream_error?: string | null }>(r, "lock", {});
+          return Boolean(lock.upstream_error) || (lock.not_assessed ?? 0) >= batch.length;
+        },
       );
       return {
         matrix: field<Assessment[]>(result, "matrix", []),
@@ -167,7 +172,8 @@ export async function draftRemediation(
     const batches: Assessment[][] = [];
     for (let i = 0; i < selected.length; i += FIX_BATCH) batches.push(selected.slice(i, i + FIX_BATCH));
 
-    const parts = await mapLimit(batches, CONCURRENCY, async (batch) => {
+    type Guard = { fixes_checked?: number; specifics_flagged?: number; missing_ids?: string[]; upstream_error?: string | null };
+    const draft = async (batch: Assessment[]) => {
       const gaps = batch.map((m) => {
         const r = byId.get(m.id)!;
         return { id: m.id, requirement: r.requirement, source_quote: r.source.quote, obligation: r.obligation, status: m.status, gap: m.gap };
@@ -175,13 +181,30 @@ export async function draftRemediation(
       const result = await runFlow(
         "bidlock-draft-remediation",
         { gaps: JSON.stringify(gaps), proposal_text: proposalText, rfp_title: rfpTitle || "Untitled RFP", snapshot },
-        (r) => field<Fix[]>(r, "fixes", []).length === 0,
+        (r) => Boolean(field<Guard>(r, "guard", {}).upstream_error) || field<Fix[]>(r, "fixes", []).length === 0,
       );
       return {
         fixes: field<Fix[]>(result, "fixes", []),
         summary: field<RemediationSummary>(result, "summary", { headline: "", top_risks: [], win_themes: [] }),
-        guard: field<{ fixes_checked?: number; specifics_flagged?: number }>(result, "guard", {}),
+        guard: field<Guard>(result, "guard", {}),
       };
+    };
+
+    const parts = await mapLimit(batches, CONCURRENCY, async (batch) => {
+      const part = await draft(batch);
+      // If the model skipped some gaps, ask once more for just those.
+      const missing = new Set(part.guard.missing_ids ?? []);
+      if (missing.size) {
+        try {
+          const retry = await draft(batch.filter((m) => missing.has(m.id)));
+          part.fixes.push(...retry.fixes.filter((f) => missing.has(f.id)));
+          part.guard.fixes_checked = (part.guard.fixes_checked ?? 0) + (retry.guard.fixes_checked ?? 0);
+          part.guard.specifics_flagged = (part.guard.specifics_flagged ?? 0) + (retry.guard.specifics_flagged ?? 0);
+        } catch {
+          // Keep the fixes we have; the remaining gaps stay listed without a draft.
+        }
+      }
+      return part;
     });
 
     // The first batch holds the most severe gaps, so its summary leads.
@@ -195,7 +218,7 @@ export async function draftRemediation(
           fixes_checked: parts.reduce((n, p) => n + (p.guard.fixes_checked ?? 0), 0),
           specifics_flagged: parts.reduce((n, p) => n + (p.guard.specifics_flagged ?? 0), 0),
         },
-        skipped: ordered.length - selected.length,
+        skipped: ordered.length - parts.reduce((n, p) => n + p.fixes.length, 0),
       },
     };
   } catch (error) {

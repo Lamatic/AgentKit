@@ -52,7 +52,11 @@ function lockNormalize(text) {
       norm += " "; map.push(i); lastSpace = true;
       continue;
     }
-    norm += ch.toLowerCase(); map.push(i); lastSpace = false;
+    // Some characters lowercase to more than one UTF-16 unit (e.g. "\u0130").
+    // Record the source offset once per emitted unit so map stays aligned.
+    const lower = ch.toLowerCase();
+    for (let u = 0; u < lower.length; u++) { norm += lower[u]; map.push(i); }
+    lastSpace = false;
   }
   if (norm.endsWith(" ")) { norm = norm.slice(0, -1); map.pop(); }
   return { norm, map, src };
@@ -95,6 +99,9 @@ function lockVerify(doc, quote) {
     if (!ok) continue;
     const start = doc.map[c];
     const end = doc.map[cursor - 1] + 1;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > doc.src.length || end <= start) {
+      return { verified: false, reason: "invalid_span" };
+    }
     return { verified: true, reason: segments.length > 1 ? "verified_with_ellipsis" : "verified", start, end, matchedText: doc.src.slice(start, end), occurrences: candidates.length };
   }
   return { verified: false, reason: candidates.length ? "segments_not_contiguous" : "not_found_in_source" };
@@ -130,6 +137,14 @@ function lockParse(value) {
   return value;
 }
 
+// A model provider can fail inside a flow (e.g. "503 high demand") and the
+// node then outputs { error } instead of data. Surface it so the caller can
+// retry a real failure rather than treat it as a valid empty result.
+function lockUpstreamError(llm) {
+  if (llm && typeof llm === "object" && typeof llm.error === "string" && llm.error) return llm.error.slice(0, 300);
+  return null;
+}
+
 function lockText(value) {
   if (value == null) return "";
   if (typeof value === "string") return value === "[object Object]" ? "" : value;
@@ -155,9 +170,26 @@ const proposalNorm = lockNormalize(lockText(trigger.proposal_text)).norm;
 const fixes = Array.isArray(llm.fixes) ? llm.fixes : [];
 const gapById = new Map(gaps.map((g) => [String(g.id), g]));
 
-function alreadyWrapped(text, index) {
-  const open = text.lastIndexOf("[CONFIRM:", index);
-  return open !== -1 && text.indexOf("]", open) >= index;
+const PLACEHOLDER = /\[CONFIRM:[^\]\[]*\]/g;
+
+function placeholderRanges(text) {
+  const ranges = [];
+  let m;
+  PLACEHOLDER.lastIndex = 0;
+  while ((m = PLACEHOLDER.exec(text))) ranges.push([m.index, m.index + m[0].length]);
+  return ranges;
+}
+
+function insideRanges(ranges, index) {
+  return ranges.some((r) => index >= r[0] && index < r[1]);
+}
+
+// Whole-token match on normalized text: "24 hours" must not be accepted just
+// because "124 hours" appears somewhere.
+function containsToken(haystack, token) {
+  if (!token) return false;
+  const esc = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(^|[^a-z0-9])" + esc + "($|[^a-z0-9])").test(haystack);
 }
 
 let totalFlagged = 0;
@@ -169,27 +201,37 @@ for (const f of fixes) {
   let text = lockText(f.fix_text);
   const confirmations = [];
   for (const re of SPECIFIC_PATTERNS) {
-    const matches = text.match(re) || [];
-    for (const m of matches) {
-      const token = m.trim();
-      if (!token || confirmations.includes(token)) continue;
-      if (allowed.includes(lockNormalize(token).norm)) continue;
-      const at = text.indexOf(token);
-      if (at === -1 || alreadyWrapped(text, at)) continue;
-      text = text.slice(0, at) + "[CONFIRM: " + token + "]" + text.slice(at + token.length);
-      confirmations.push(token);
+    // Collect every unwrapped, unsupported occurrence, then wrap from the end
+    // so earlier offsets stay valid. Diagnostics list each token once.
+    const ranges = placeholderRanges(text);
+    const hits = [];
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      const token = m[0].trim();
+      if (!token) continue;
+      const at = m.index + m[0].indexOf(token);
+      if (insideRanges(ranges, at)) continue;
+      if (containsToken(allowed, lockNormalize(token).norm)) continue;
+      if (hits.some((h) => at < h.at + h.token.length && h.at < at + token.length)) continue;
+      hits.push({ at, token });
+    }
+    hits.sort((a, b) => b.at - a.at);
+    for (const h of hits) {
+      text = text.slice(0, h.at) + "[CONFIRM: " + h.token + "]" + text.slice(h.at + h.token.length);
+      if (!confirmations.includes(h.token)) confirmations.push(h.token);
     }
   }
   // A fix for a "missing" or "conflict" requirement adds or changes a
   // commitment by definition (a new capability, a tighter SLA, a moved data
   // centre). If the model marked nothing for confirmation, require sign-off.
   let signoff = false;
-  if ((gap.status === "missing" || gap.status === "conflict") && text.indexOf("[CONFIRM:") === -1) {
+  if ((gap.status === "missing" || gap.status === "conflict") && placeholderRanges(text).length === 0) {
     const owner = lockText(f.owner).trim() || "bid owner";
     text = text.replace(/\s+$/, "") + " [CONFIRM: " + owner + " sign-off on this commitment]";
     signoff = true;
   }
-  const placeholders = (text.match(/\[CONFIRM:[^\]]*\]/g) || []).length;
+  const placeholders = placeholderRanges(text).length;
   totalFlagged += confirmations.length + (signoff ? 1 : 0);
   guarded.push({
     id: String(f.id),
@@ -211,5 +253,11 @@ output = {
     top_risks: Array.isArray(s.top_risks) ? s.top_risks.map(lockText).filter(Boolean).slice(0, 5) : [],
     win_themes: Array.isArray(s.win_themes) ? s.win_themes.map(lockText).filter(Boolean).slice(0, 4) : []
   },
-  guard: { fixes_checked: guarded.length, specifics_flagged: totalFlagged }
+  guard: {
+    fixes_checked: guarded.length,
+    specifics_flagged: totalFlagged,
+    // Gaps the model returned no fix for, so the caller can retry them.
+    missing_ids: gaps.map((g) => String(g.id)).filter((id) => !guarded.some((x) => x.id === id)),
+    upstream_error: lockUpstreamError(llm)
+  }
 };

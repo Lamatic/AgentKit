@@ -19,7 +19,7 @@ export default function Matrix(props: {
   matrix: Assessment[] | null;
   fixes: Fix[];
   proposal: string;
-  focusId: string | null;
+  focus: { id: string; seq: number } | null;
   drafting: boolean;
 }) {
   const [filter, setFilter] = useState<Status | "all">("all");
@@ -30,14 +30,19 @@ export default function Matrix(props: {
   const byId = useMemo(() => new Map((props.matrix ?? []).map((m) => [m.id, m])), [props.matrix]);
   const fixById = useMemo(() => new Map(props.fixes.map((f) => [f.id, f])), [props.fixes]);
 
+  // `seq` changes on every strip selection, so picking the same requirement
+  // again (or after it was collapsed or filtered out) still opens and scrolls.
   useEffect(() => {
-    if (!props.focusId) return;
+    const focus = props.focus;
+    if (!focus) return;
     setFilter("all");
     setMandatoryOnly(false);
     setQuery("");
-    setOpen((o) => new Set(o).add(props.focusId!));
-    requestAnimationFrame(() => document.getElementById(`row-${props.focusId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
-  }, [props.focusId]);
+    setOpen((o) => new Set(o).add(focus.id));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => document.getElementById(`row-${focus.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })),
+    );
+  }, [props.focus]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: props.requirements.length, met: 0, partial: 0, conflict: 0, missing: 0, verify: 0 };

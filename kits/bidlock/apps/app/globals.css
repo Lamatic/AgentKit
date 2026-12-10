@@ -115,7 +115,8 @@ h1, h2, h3, p { margin: 0; }
 
 .strip { margin: 26px 0 0; }
 .strip-cells { display: flex; align-items: flex-end; gap: 3px; flex-wrap: wrap; min-height: 56px; max-width: 1000px; }
-.cell { flex: 1 1 12px; max-width: 30px; border: 0; padding: 0; border-radius: 2px; cursor: pointer; transition: transform .12s; }
+.cell-slot { flex: 1 1 12px; max-width: 30px; display: flex; align-items: flex-end; }
+.cell { width: 100%; border: 0; padding: 0; border-radius: 2px; cursor: pointer; transition: transform .12s; }
 .cell:hover { transform: translateY(-3px); }
 .cell-mandatory { height: 52px; }
 .cell-desirable { height: 30px; }
