@@ -45,5 +45,10 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, in
 }
 
 export function normalizeKey(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // Punctuation between digits is kept ("1.5" vs "1/5" vs "15"), as in the extraction lock.
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, (ch, at: number, str: string) => (/\d/.test(str[at - 1] ?? "") && /\d/.test(str[at + 1] ?? "") ? ch : " "))
+    .replace(/\s+/g, " ")
+    .trim();
 }

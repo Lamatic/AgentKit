@@ -157,10 +157,21 @@ const CATEGORIES = ["technical", "security", "legal", "commercial", "delivery", 
 // obligations themselves, so they must not trigger an upgrade.
 const MANDATORY_SIGNAL = /\b(shall|must|is required|are required|required to)\b/i;
 const DESIRABLE_SIGNAL = /\b(should|preferred|preferably|desirable|desired|optional|nice to have|advantageous|bonus)\b/i;
-// "may" is optional language, but "May" is also a month ("by 15 May 2027").
-// Count lowercase "may", RFC-style "MAY", and a sentence-initial "May"
-// followed by a lowercase word ("May include..."); never a date.
-const MAY_SIGNAL = /\bmay\b|\bMAY\b|(?:^|[.!?:;]\s+)May\s+(?!\d)[a-z]/;
+// "may" is optional language, but "May" is also a month ("by 15 May 2027",
+// "due May 2027", "in MAY"). Any case counts unless the word reads as a date:
+// a number right before or after it, or a date preposition before it.
+const DATE_PREP = /\b(?:by|in|on|until|till|before|after|from|since|of|during|through|thru|due|early|mid|late|end|beginning|start)\s+$/i;
+function hasOptionalMay(text) {
+  const re = /\bmay\b/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    const before = text.slice(Math.max(0, m.index - 20), m.index);
+    const after = text.slice(m.index + 3, m.index + 8);
+    if (/\d[\s,.\-\/]*$/.test(before) || /^[\s,.\-\/]*\d/.test(after) || DATE_PREP.test(before)) continue;
+    return true;
+  }
+  return false;
+}
 
 const trigger = lockParse({{triggerNode_1.output}}) || {};
 const llm = lockParse({{InstructorLLMNode_shred.output}}) || {};
@@ -192,7 +203,7 @@ for (const item of raw) {
   // (should, may, preferred), not both. A shared sentence such as "shall X
   // and should Y" holds two obligations, so the model's per-item label stands.
   const binding = MANDATORY_SIGNAL.test(src);
-  const optional = DESIRABLE_SIGNAL.test(src) || MAY_SIGNAL.test(src);
+  const optional = DESIRABLE_SIGNAL.test(src) || hasOptionalMay(src);
   if (binding && !optional && obligation !== "mandatory") obligation = "mandatory";
   else if (optional && !binding && obligation === "mandatory") obligation = "desirable";
   if (obligation !== claimed) corrected++;

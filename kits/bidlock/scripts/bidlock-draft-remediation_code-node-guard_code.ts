@@ -152,15 +152,18 @@ function lockText(value) {
   return "";
 }
 
+// A whole number: "1,000" or "12.5", never the "000" tail of "1,000".
+const NUM = "(?<![\\d.,])(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?";
+const NUM2 = "(?<![\\d.,])(?:\\d{1,3}(?:,\\d{3})+|\\d{2,})(?:\\.\\d+)?";
 const SPECIFIC_PATTERNS = [
   /(?:[$\u20AC\u00A3\u20B9]|USD|INR|EUR|GBP)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|million|billion|lakh|crore))?/gi,
-  /\b\d+(?:\.\d+)?\s?%/g,
-  /\b\d+(?:\.\d+)?\s?(?:hours?|hrs?|days?|business days|weeks?|months?|years?|minutes?|mins?|seconds?|ms|gb|tb|users?|seats?|engineers?|fte)\b/gi,
+  new RegExp(NUM + "\\s?%", "g"),
+  new RegExp(NUM + "\\s?(?:hours?|hrs?|days?|business days|weeks?|months?|years?|minutes?|mins?|seconds?|ms|gb|tb|users?|seats?|engineers?|fte)\\b", "gi"),
   /\b(?:ISO\/IEC|ISO)\s?\d{4,5}(?:[-:]\d+)?\b/gi,
   /\b(?:SOC\s?[123](?:\s?Type\s?(?:I{1,2}|[12]))?|PCI[- ]DSS|HIPAA|HITRUST|FedRAMP(?:\s(?:Low|Moderate|High))?|GDPR|CMMI(?:\s?(?:Level|ML)\s?\d)?|STQC|CERT-In|MeitY|NIST\s?(?:SP\s?)?800-\d+)\b/gi,
-  /\b\d+\s?(?:x|times|sites?|locations?|offices?|data cent(?:er|re)s?|regions?|zones?|replicas?|copies|backups?|nodes?|servers?|instances?|languages?|shifts?|staff|people|persons?|analysts?|consultants?|developers?|members?|tiers?|levels?|visits?|reviews?|audits?|tests?|drills?|releases?|reports?)\b/gi,
+  new RegExp(NUM + "\\s?(?:x|times|sites?|locations?|offices?|data cent(?:er|re)s?|regions?|zones?|replicas?|copies|backups?|nodes?|servers?|instances?|languages?|shifts?|staff|people|persons?|analysts?|consultants?|developers?|members?|tiers?|levels?|visits?|reviews?|audits?|tests?|drills?|releases?|reports?)\\b", "gi"),
   /\b(?:19|20)\d{2}\b/g,
-  /\b\d{2,}(?:,\d{3})*\b/g
+  new RegExp(NUM2 + "\\b", "g")
 ];
 
 const trigger = lockParse({{triggerNode_1.output}}) || {};

@@ -198,8 +198,6 @@ export async function draftRemediation(
         try {
           const retry = await draft(batch.filter((m) => missing.has(m.id)));
           part.fixes.push(...retry.fixes.filter((f) => missing.has(f.id)));
-          part.guard.fixes_checked = (part.guard.fixes_checked ?? 0) + (retry.guard.fixes_checked ?? 0);
-          part.guard.specifics_flagged = (part.guard.specifics_flagged ?? 0) + (retry.guard.specifics_flagged ?? 0);
         } catch {
           // Keep the fixes we have; the remaining gaps stay listed without a draft.
         }
@@ -223,8 +221,9 @@ export async function draftRemediation(
         fixes,
         summary,
         guard: {
-          fixes_checked: parts.reduce((n, p) => n + (p.guard.fixes_checked ?? 0), 0),
-          specifics_flagged: parts.reduce((n, p) => n + (p.guard.specifics_flagged ?? 0), 0),
+          // Counted from the fixes returned, so discarded duplicates never inflate them.
+          fixes_checked: fixes.length,
+          specifics_flagged: fixes.reduce((n, f) => n + (f.guard_flagged?.length ?? 0) + (f.signoff_required ? 1 : 0), 0),
         },
         skipped: ordered.length - fixes.length,
       },
