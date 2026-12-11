@@ -209,16 +209,24 @@ export async function draftRemediation(
 
     // The first batch holds the most severe gaps, so its summary leads.
     const summary = parts[0].summary;
+    // One fix per requirement: a retry or a model repeat must not double-count.
+    const fixes: Fix[] = [];
+    const seenIds = new Set<string>();
+    for (const f of parts.flatMap((p) => p.fixes)) {
+      if (seenIds.has(f.id)) continue;
+      seenIds.add(f.id);
+      fixes.push(f);
+    }
     return {
       ok: true,
       data: {
-        fixes: parts.flatMap((p) => p.fixes),
+        fixes,
         summary,
         guard: {
           fixes_checked: parts.reduce((n, p) => n + (p.guard.fixes_checked ?? 0), 0),
           specifics_flagged: parts.reduce((n, p) => n + (p.guard.specifics_flagged ?? 0), 0),
         },
-        skipped: ordered.length - parts.reduce((n, p) => n + p.fixes.length, 0),
+        skipped: ordered.length - fixes.length,
       },
     };
   } catch (error) {

@@ -158,6 +158,7 @@ const SPECIFIC_PATTERNS = [
   /\b\d+(?:\.\d+)?\s?(?:hours?|hrs?|days?|business days|weeks?|months?|years?|minutes?|mins?|seconds?|ms|gb|tb|users?|seats?|engineers?|fte)\b/gi,
   /\b(?:ISO\/IEC|ISO)\s?\d{4,5}(?:[-:]\d+)?\b/gi,
   /\b(?:SOC\s?[123](?:\s?Type\s?(?:I{1,2}|[12]))?|PCI[- ]DSS|HIPAA|HITRUST|FedRAMP(?:\s(?:Low|Moderate|High))?|GDPR|CMMI(?:\s?(?:Level|ML)\s?\d)?|STQC|CERT-In|MeitY|NIST\s?(?:SP\s?)?800-\d+)\b/gi,
+  /\b\d+\s?(?:x|times|sites?|locations?|offices?|data cent(?:er|re)s?|regions?|zones?|replicas?|copies|backups?|nodes?|servers?|instances?|languages?|shifts?|staff|people|persons?|analysts?|consultants?|developers?|members?|tiers?|levels?|visits?|reviews?|audits?|tests?|drills?|releases?|reports?)\b/gi,
   /\b(?:19|20)\d{2}\b/g,
   /\b\d{2,}(?:,\d{3})*\b/g
 ];
@@ -227,7 +228,8 @@ for (const f of fixes) {
   // centre). If the model marked nothing for confirmation, require sign-off.
   let signoff = false;
   if ((gap.status === "missing" || gap.status === "conflict") && placeholderRanges(text).length === 0) {
-    const owner = lockText(f.owner).trim() || "bid owner";
+    // Brackets in the owner would break the placeholder, e.g. "Support [EMEA]".
+    const owner = lockText(f.owner).replace(/[\[\]]/g, "").replace(/\s+/g, " ").trim() || "bid owner";
     text = text.replace(/\s+$/, "") + " [CONFIRM: " + owner + " sign-off on this commitment]";
     signoff = true;
   }

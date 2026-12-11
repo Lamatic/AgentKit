@@ -156,7 +156,11 @@ const CATEGORIES = ["technical", "security", "legal", "commercial", "delivery", 
 // statements ("failure to meet any mandatory requirement...") that are not
 // obligations themselves, so they must not trigger an upgrade.
 const MANDATORY_SIGNAL = /\b(shall|must|is required|are required|required to)\b/i;
-const DESIRABLE_SIGNAL = /\b(should|may|preferred|preferably|desirable|desired|optional|nice to have|advantageous|bonus)\b/i;
+const DESIRABLE_SIGNAL = /\b(should|preferred|preferably|desirable|desired|optional|nice to have|advantageous|bonus)\b/i;
+// "may" is optional language, but "May" is also a month ("by 15 May 2027").
+// Count lowercase "may", RFC-style "MAY", and a sentence-initial "May"
+// followed by a lowercase word ("May include..."); never a date.
+const MAY_SIGNAL = /\bmay\b|\bMAY\b|(?:^|[.!?:;]\s+)May\s+(?!\d)[a-z]/;
 
 const trigger = lockParse({{triggerNode_1.output}}) || {};
 const llm = lockParse({{InstructorLLMNode_shred.output}}) || {};
@@ -188,14 +192,15 @@ for (const item of raw) {
   // (should, may, preferred), not both. A shared sentence such as "shall X
   // and should Y" holds two obligations, so the model's per-item label stands.
   const binding = MANDATORY_SIGNAL.test(src);
-  const optional = DESIRABLE_SIGNAL.test(src);
+  const optional = DESIRABLE_SIGNAL.test(src) || MAY_SIGNAL.test(src);
   if (binding && !optional && obligation !== "mandatory") obligation = "mandatory";
   else if (optional && !binding && obligation === "mandatory") obligation = "desirable";
   if (obligation !== claimed) corrected++;
 
   // Deduplicate on the complete normalized requirement, so requirements that
   // share a prefix (or a source sentence) stay distinct.
-  const key = lockNormalize(requirement).norm.replace(/[^a-z0-9 ]/g, "").trim();
+  // Punctuation between digits is kept, so "1.5 hours" and "15 hours" differ.
+  const key = lockNormalize(requirement).norm.replace(/[^a-z0-9 ]/g, (ch, at, str) => (/\d/.test(str[at - 1] || "") && /\d/.test(str[at + 1] || "") ? ch : "")).trim();
   if (seen.has(key)) continue;
   seen.set(key, true);
 

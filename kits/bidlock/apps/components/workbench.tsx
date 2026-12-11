@@ -80,12 +80,14 @@ export default function Workbench() {
   const patch = (id: StageId, s: Partial<StageState>) => setStages((prev) => ({ ...prev, [id]: { ...prev[id], ...s } }));
 
   async function loadSample() {
-    readToken.current.rfp++;
-    readToken.current.proposal++;
+    const rfpToken = ++readToken.current.rfp;
+    const proposalToken = ++readToken.current.proposal;
     const [rfp, proposal] = await Promise.all([
       fetch("/samples/rfp-larkspur-311.md").then((r) => r.text()),
       fetch("/samples/proposal-halcyon.md").then((r) => r.text()),
     ]);
+    // An upload or typing during the fetch supersedes the sample.
+    if (rfpToken !== readToken.current.rfp || proposalToken !== readToken.current.proposal) return;
     setRfpText(rfp);
     setProposalText(proposal);
     setRfpTitle("City of Larkspur RFP LDIT-2026-114: Citizen Services Portal & 311");
