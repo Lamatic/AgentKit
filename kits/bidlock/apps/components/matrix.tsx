@@ -21,6 +21,7 @@ export default function Matrix(props: {
   proposal: string;
   focus: { id: string; seq: number } | null;
   drafting: boolean;
+  traceFailed?: boolean;
 }) {
   const [filter, setFilter] = useState<Status | "all">("all");
   const [mandatoryOnly, setMandatoryOnly] = useState(false);
@@ -112,7 +113,8 @@ export default function Matrix(props: {
                 <span className="c-status">
                   {(() => {
                     const ds = displayStatus(r, a);
-                    if (!ds) return <span className="pending">Checking</span>;
+                    if (!ds) return props.traceFailed ? <span className="pending">Not checked</span> : <span className="pending">Checking</span>;
+                    if (a?.flags.includes("not_assessed")) return <span className="pending">Not assessed</span>;
                     return <span className={`pill pill-${ds}`}>{ds === "note" ? "Note" : STATUS_LABEL[ds]}</span>;
                   })()}
                 </span>
@@ -136,9 +138,13 @@ export default function Matrix(props: {
                     </div>
                     <div>
                       <h3>Your proposal</h3>
-                      {!a && <p className="muted">Waiting for the evidence trace.</p>}
-                      {a && a.evidence.length === 0 && a.status === "verify" && <p className="muted">This is a submission rule that no proposal text can show. Check it by hand before you submit.</p>}
-                      {a && a.evidence.length === 0 && a.status !== "verify" && <p className="muted">No text in the proposal answers this requirement.</p>}
+                      {!a && !props.traceFailed && <p className="muted">Waiting for the evidence trace.</p>}
+                      {!a && props.traceFailed && <p className="muted">The evidence trace failed before this requirement was checked. Run the check again.</p>}
+                      {a && a.flags.includes("not_assessed") && (
+                        <p className="muted">The model returned no assessment for this requirement, so it is counted as missing until checked. Run the check again, or check it by hand.</p>
+                      )}
+                      {a && !a.flags.includes("not_assessed") && a.evidence.length === 0 && a.status === "verify" && <p className="muted">This is a submission rule that no proposal text can show. Check it by hand before you submit.</p>}
+                      {a && !a.flags.includes("not_assessed") && a.evidence.length === 0 && a.status !== "verify" && <p className="muted">No text in the proposal answers this requirement.</p>}
                       {a?.evidence.map((e, i) => (
                         <figure key={i} className="evidence">
                           <blockquote className="doc-quote">

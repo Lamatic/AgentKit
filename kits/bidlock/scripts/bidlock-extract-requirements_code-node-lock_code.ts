@@ -12,7 +12,9 @@
 // bullets/markdown marks). Returns character offsets in the ORIGINAL text.
 const LOCK_MIN_WORDS = 4;
 const LOCK_GAP_WINDOW = 800; // max chars between "..."-separated segments
-const SKIP_CHARS = new Set(["*", "_", "#", ">", "\u2022", "\u25AA", "\u25E6", "\u25CF", "\u00B7", "|", "\x60", "\u200B", "\u200C", "\u200D", "\uFEFF", "\u00AD"]);
+// ">" is skipped only as Markdown blockquote markup at the start of a line;
+// elsewhere it is a comparison ("response time > 4 hours") and is kept.
+const SKIP_CHARS = new Set(["*", "_", "#", "\u2022", "\u25AA", "\u25E6", "\u25CF", "\u00B7", "|", "\x60", "\u200B", "\u200C", "\u200D", "\uFEFF", "\u00AD"]);
 const FOLD = {
   "\u2018": "'", "\u2019": "'", "\u201A": "'", "\u201B": "'", "\u2032": "'", "\x60": "'",
   "\u201C": '"', "\u201D": '"', "\u201E": '"', "\u201F": '"', "\u2033": '"',
@@ -26,8 +28,11 @@ function lockNormalize(text) {
   let norm = "";
   const map = [];
   let lastSpace = true;
+  let lineStart = true;
   for (let i = 0; i < src.length; i++) {
     let ch = src[i];
+    if (ch === "\n") lineStart = true;
+    if (ch === ">" && lineStart) continue;
     // Line-break hyphenation: "compli-\n  ance" -> "compliance"
     if (ch === "-" || ch === "\u00AD") {
       let j = i + 1;
@@ -39,6 +44,7 @@ function lockNormalize(text) {
       }
     }
     if (SKIP_CHARS.has(ch)) continue;
+    if (!/\s/.test(ch)) lineStart = false;
     if (ch === "\u2026") { // ellipsis character -> "..."
       for (let r = 0; r < 3; r++) { norm += "."; map.push(i); }
       lastSpace = false;
@@ -90,8 +96,10 @@ function lockVerify(doc, quote) {
     let cursor = c + first.length;
     let ok = true;
     for (let s = 1; s < segments.length; s++) {
-      const nxt = doc.norm.indexOf(segments[s], cursor);
-      if (nxt === -1 || nxt - cursor > LOCK_GAP_WINDOW) { ok = false; break; }
+      // Search only the permitted gap (plus room for the segment itself).
+      const rel = doc.norm.slice(cursor, cursor + LOCK_GAP_WINDOW + segments[s].length).indexOf(segments[s]);
+      if (rel === -1) { ok = false; break; }
+      const nxt = cursor + rel;
       cursor = nxt + segments[s].length;
     }
     if (!ok) continue;
@@ -155,7 +163,19 @@ const CATEGORIES = ["technical", "security", "legal", "commercial", "delivery", 
 // Only binding modal verbs count. Words like "mandatory" also appear in meta
 // statements ("failure to meet any mandatory requirement...") that are not
 // obligations themselves, so they must not trigger an upgrade.
-const MANDATORY_SIGNAL = /\b(shall|must|is required|are required|required to)\b/i;
+const MANDATORY_SIGNAL = /\b(shall|must)\b/i;
+// "is required to" binds; "is not required to" or "no longer required" does not.
+function hasBindingVerb(text) {
+  if (MANDATORY_SIGNAL.test(text)) return true;
+  const re = /\b(?:(?:is|are)\s+required|required\s+to)\b/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    const before = text.slice(Math.max(0, m.index - 16), m.index);
+    if (/\b(?:not|never|no longer)\s+$/i.test(before) || /\bnot\s+required/i.test(m[0])) continue;
+    return true;
+  }
+  return false;
+}
 const DESIRABLE_SIGNAL = /\b(should|preferred|preferably|desirable|desired|optional|nice to have|advantageous|bonus)\b/i;
 // "may" is optional language, but "May" is also a month ("by 15 May 2027",
 // "due May 2027", "in MAY"). Any case counts unless the word reads as a date:
@@ -202,7 +222,7 @@ for (const item of raw) {
   // contains binding verbs (shall, must, is required) or optional ones
   // (should, may, preferred), not both. A shared sentence such as "shall X
   // and should Y" holds two obligations, so the model's per-item label stands.
-  const binding = MANDATORY_SIGNAL.test(src);
+  const binding = hasBindingVerb(src);
   const optional = DESIRABLE_SIGNAL.test(src) || hasOptionalMay(src);
   if (binding && !optional && obligation !== "mandatory") obligation = "mandatory";
   else if (optional && !binding && obligation === "mandatory") obligation = "desirable";
@@ -211,7 +231,12 @@ for (const item of raw) {
   // Deduplicate on the complete normalized requirement, so requirements that
   // share a prefix (or a source sentence) stay distinct.
   // Punctuation between digits is kept, so "1.5 hours" and "15 hours" differ.
-  const key = lockNormalize(requirement).norm.replace(/[^a-z0-9 ]/g, (ch, at, str) => (/\d/.test(str[at - 1] || "") && /\d/.test(str[at + 1] || "") ? ch : "")).trim();
+  const key = lockNormalize(requirement).norm.replace(/[^a-z0-9 ]/g, (ch, at, str) => {
+    const after = str[at + 1] || "";
+    if (/\d/.test(str[at - 1] || "") && /\d/.test(after)) return ch; // "1.5" vs "15"
+    if (/[$\u20AC\u00A3\u20B9]/.test(ch) && /\d/.test(after)) return ch; // "$500" vs "\u20AC500"
+    return "";
+  }).trim();
   if (seen.has(key)) continue;
   seen.set(key, true);
 

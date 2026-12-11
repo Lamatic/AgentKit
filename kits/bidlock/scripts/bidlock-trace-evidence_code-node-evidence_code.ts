@@ -13,7 +13,9 @@
 // bullets/markdown marks). Returns character offsets in the ORIGINAL text.
 const LOCK_MIN_WORDS = 4;
 const LOCK_GAP_WINDOW = 800; // max chars between "..."-separated segments
-const SKIP_CHARS = new Set(["*", "_", "#", ">", "\u2022", "\u25AA", "\u25E6", "\u25CF", "\u00B7", "|", "\x60", "\u200B", "\u200C", "\u200D", "\uFEFF", "\u00AD"]);
+// ">" is skipped only as Markdown blockquote markup at the start of a line;
+// elsewhere it is a comparison ("response time > 4 hours") and is kept.
+const SKIP_CHARS = new Set(["*", "_", "#", "\u2022", "\u25AA", "\u25E6", "\u25CF", "\u00B7", "|", "\x60", "\u200B", "\u200C", "\u200D", "\uFEFF", "\u00AD"]);
 const FOLD = {
   "\u2018": "'", "\u2019": "'", "\u201A": "'", "\u201B": "'", "\u2032": "'", "\x60": "'",
   "\u201C": '"', "\u201D": '"', "\u201E": '"', "\u201F": '"', "\u2033": '"',
@@ -27,8 +29,11 @@ function lockNormalize(text) {
   let norm = "";
   const map = [];
   let lastSpace = true;
+  let lineStart = true;
   for (let i = 0; i < src.length; i++) {
     let ch = src[i];
+    if (ch === "\n") lineStart = true;
+    if (ch === ">" && lineStart) continue;
     // Line-break hyphenation: "compli-\n  ance" -> "compliance"
     if (ch === "-" || ch === "\u00AD") {
       let j = i + 1;
@@ -40,6 +45,7 @@ function lockNormalize(text) {
       }
     }
     if (SKIP_CHARS.has(ch)) continue;
+    if (!/\s/.test(ch)) lineStart = false;
     if (ch === "\u2026") { // ellipsis character -> "..."
       for (let r = 0; r < 3; r++) { norm += "."; map.push(i); }
       lastSpace = false;
@@ -91,8 +97,10 @@ function lockVerify(doc, quote) {
     let cursor = c + first.length;
     let ok = true;
     for (let s = 1; s < segments.length; s++) {
-      const nxt = doc.norm.indexOf(segments[s], cursor);
-      if (nxt === -1 || nxt - cursor > LOCK_GAP_WINDOW) { ok = false; break; }
+      // Search only the permitted gap (plus room for the segment itself).
+      const rel = doc.norm.slice(cursor, cursor + LOCK_GAP_WINDOW + segments[s].length).indexOf(segments[s]);
+      if (rel === -1) { ok = false; break; }
+      const nxt = cursor + rel;
       cursor = nxt + segments[s].length;
     }
     if (!ok) continue;
@@ -185,8 +193,8 @@ for (const req of requirements) {
       lock.quotes_claimed++;
       const v = lockVerify(proposal, quote);
       if (v.verified) {
-        if (evidence.some((x) => x.start === v.start)) continue;
         lock.quotes_verified++;
+        if (evidence.some((x) => x.start === v.start)) continue; // same passage cited twice
         evidence.push({ quote: v.matchedText, start: v.start, end: v.end, relevance: lockRelevance(proposal, v.start, v.end, req.requirement) });
       } else {
         lock.quotes_rejected++;

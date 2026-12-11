@@ -14,7 +14,9 @@
 // bullets/markdown marks). Returns character offsets in the ORIGINAL text.
 const LOCK_MIN_WORDS = 4;
 const LOCK_GAP_WINDOW = 800; // max chars between "..."-separated segments
-const SKIP_CHARS = new Set(["*", "_", "#", ">", "\u2022", "\u25AA", "\u25E6", "\u25CF", "\u00B7", "|", "\x60", "\u200B", "\u200C", "\u200D", "\uFEFF", "\u00AD"]);
+// ">" is skipped only as Markdown blockquote markup at the start of a line;
+// elsewhere it is a comparison ("response time > 4 hours") and is kept.
+const SKIP_CHARS = new Set(["*", "_", "#", "\u2022", "\u25AA", "\u25E6", "\u25CF", "\u00B7", "|", "\x60", "\u200B", "\u200C", "\u200D", "\uFEFF", "\u00AD"]);
 const FOLD = {
   "\u2018": "'", "\u2019": "'", "\u201A": "'", "\u201B": "'", "\u2032": "'", "\x60": "'",
   "\u201C": '"', "\u201D": '"', "\u201E": '"', "\u201F": '"', "\u2033": '"',
@@ -28,8 +30,11 @@ function lockNormalize(text) {
   let norm = "";
   const map = [];
   let lastSpace = true;
+  let lineStart = true;
   for (let i = 0; i < src.length; i++) {
     let ch = src[i];
+    if (ch === "\n") lineStart = true;
+    if (ch === ">" && lineStart) continue;
     // Line-break hyphenation: "compli-\n  ance" -> "compliance"
     if (ch === "-" || ch === "\u00AD") {
       let j = i + 1;
@@ -41,6 +46,7 @@ function lockNormalize(text) {
       }
     }
     if (SKIP_CHARS.has(ch)) continue;
+    if (!/\s/.test(ch)) lineStart = false;
     if (ch === "\u2026") { // ellipsis character -> "..."
       for (let r = 0; r < 3; r++) { norm += "."; map.push(i); }
       lastSpace = false;
@@ -92,8 +98,10 @@ function lockVerify(doc, quote) {
     let cursor = c + first.length;
     let ok = true;
     for (let s = 1; s < segments.length; s++) {
-      const nxt = doc.norm.indexOf(segments[s], cursor);
-      if (nxt === -1 || nxt - cursor > LOCK_GAP_WINDOW) { ok = false; break; }
+      // Search only the permitted gap (plus room for the segment itself).
+      const rel = doc.norm.slice(cursor, cursor + LOCK_GAP_WINDOW + segments[s].length).indexOf(segments[s]);
+      if (rel === -1) { ok = false; break; }
+      const nxt = cursor + rel;
       cursor = nxt + segments[s].length;
     }
     if (!ok) continue;
@@ -158,10 +166,10 @@ const NUM2 = "(?<![\\d.,])(?:\\d{1,3}(?:,\\d{3})+|\\d{2,})(?:\\.\\d+)?";
 const SPECIFIC_PATTERNS = [
   /(?:[$\u20AC\u00A3\u20B9]|USD|INR|EUR|GBP)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|million|billion|lakh|crore))?/gi,
   new RegExp(NUM + "\\s?%", "g"),
-  new RegExp(NUM + "\\s?(?:hours?|hrs?|days?|business days|weeks?|months?|years?|minutes?|mins?|seconds?|ms|gb|tb|users?|seats?|engineers?|fte)\\b", "gi"),
+  new RegExp(NUM + "(?:\\s|-)?(?:hours?|hrs?|days?|business days|weeks?|months?|years?|minutes?|mins?|seconds?|ms|gb|tb|users?|seats?|engineers?|fte)\\b", "gi"),
   /\b(?:ISO\/IEC|ISO)\s?\d{4,5}(?:[-:]\d+)?\b/gi,
   /\b(?:SOC\s?[123](?:\s?Type\s?(?:I{1,2}|[12]))?|PCI[- ]DSS|HIPAA|HITRUST|FedRAMP(?:\s(?:Low|Moderate|High))?|GDPR|CMMI(?:\s?(?:Level|ML)\s?\d)?|STQC|CERT-In|MeitY|NIST\s?(?:SP\s?)?800-\d+)\b/gi,
-  new RegExp(NUM + "\\s?(?:x|times|sites?|locations?|offices?|data cent(?:er|re)s?|regions?|zones?|replicas?|copies|backups?|nodes?|servers?|instances?|languages?|shifts?|staff|people|persons?|analysts?|consultants?|developers?|members?|tiers?|levels?|visits?|reviews?|audits?|tests?|drills?|releases?|reports?)\\b", "gi"),
+  new RegExp(NUM + "(?:\\s|-)?(?:x|times|sites?|locations?|offices?|data cent(?:er|re)s?|regions?|zones?|replicas?|copies|backups?|nodes?|servers?|instances?|languages?|shifts?|staff|people|persons?|analysts?|consultants?|developers?|members?|tiers?|levels?|visits?|reviews?|audits?|tests?|drills?|releases?|reports?)\\b", "gi"),
   /\b(?:19|20)\d{2}\b/g,
   new RegExp(NUM2 + "\\b", "g")
 ];
@@ -203,6 +211,8 @@ for (const f of fixes) {
   const gap = gapById.get(String(f.id));
   const allowed = proposalNorm + " " + lockNormalize(lockText(gap.requirement) + " " + lockText(gap.source_quote)).norm;
   let text = lockText(f.fix_text);
+  // An empty draft is no fix: leave the gap in missing_ids so the caller retries it.
+  if (!text.trim()) continue;
   const confirmations = [];
   for (const re of SPECIFIC_PATTERNS) {
     // Collect every unwrapped, unsupported occurrence, then wrap from the end

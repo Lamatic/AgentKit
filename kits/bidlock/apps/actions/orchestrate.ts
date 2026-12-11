@@ -54,6 +54,7 @@ export async function extractRequirements(rfpText: string, rfpTitle: string): Pr
       );
       return {
         offset: chunk.offset,
+        fresh: chunk.fresh,
         requirements: field<Requirement[]>(result, "requirements", []),
         rejected: field<RejectedRequirement[]>(result, "rejected", []),
         stats: field<Partial<ExtractStats>>(result, "stats", {}),
@@ -69,6 +70,8 @@ export async function extractRequirements(rfpText: string, rfpTitle: string): Pr
       extracted += part.stats.extracted ?? part.requirements.length + part.rejected.length;
       rejected.push(...part.rejected);
       for (const r of part.requirements) {
+        // A requirement that ends inside the overlap was already seen whole by the previous chunk.
+        if (part.offset > 0 && r.source.end + part.offset <= part.fresh) continue;
         const key = normalizeKey(r.requirement);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -124,18 +127,36 @@ export async function traceEvidence(requirements: Requirement[], proposalText: s
         rfp_text: r.source.quote,
       }));
       // Every requirement coming back "not_assessed" means the model produced nothing.
-      const result = await runFlow(
-        "bidlock-trace-evidence",
-        { requirements: JSON.stringify(slim), proposal_text: proposalText },
-        (r) => {
-          const lock = field<Partial<LockStats> & { upstream_error?: string | null }>(r, "lock", {});
-          return Boolean(lock.upstream_error) || (lock.not_assessed ?? 0) >= batch.length;
-        },
-      );
-      return {
-        matrix: field<Assessment[]>(result, "matrix", []),
-        lock: field<Partial<LockStats>>(result, "lock", {}),
+      const trace = async (items: typeof slim) => {
+        const result = await runFlow(
+          "bidlock-trace-evidence",
+          { requirements: JSON.stringify(items), proposal_text: proposalText },
+          (r) => {
+            const lock = field<Partial<LockStats> & { upstream_error?: string | null }>(r, "lock", {});
+            return Boolean(lock.upstream_error) || (lock.not_assessed ?? 0) >= items.length;
+          },
+        );
+        return { matrix: field<Assessment[]>(result, "matrix", []), lock: field<Partial<LockStats>>(result, "lock", {}) };
       };
+      const part = await trace(slim);
+      // A partial answer: ask once more for just the requirements the model skipped.
+      const skippedIds = new Set(part.matrix.filter((m) => m.flags.includes("not_assessed")).map((m) => m.id));
+      if (skippedIds.size) {
+        try {
+          const retry = await trace(slim.filter((s) => skippedIds.has(s.id)));
+          for (const m of retry.matrix) {
+            if (m.flags.includes("not_assessed")) continue;
+            part.matrix = part.matrix.map((x) => (x.id === m.id ? m : x));
+            part.lock.not_assessed = (part.lock.not_assessed ?? 0) - 1;
+          }
+          for (const key of ["quotes_claimed", "quotes_verified", "quotes_rejected", "verdicts_downgraded"] as const) {
+            part.lock[key] = (part.lock[key] ?? 0) + (retry.lock[key] ?? 0);
+          }
+        } catch {
+          // Keep the first answer; the skipped requirements stay flagged "not_assessed".
+        }
+      }
+      return part;
     });
 
     const lock: LockStats = { quotes_claimed: 0, quotes_verified: 0, quotes_rejected: 0, verdicts_downgraded: 0, not_assessed: 0 };

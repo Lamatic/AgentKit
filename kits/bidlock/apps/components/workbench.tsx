@@ -9,6 +9,8 @@ import Matrix from "./matrix";
 import Strip from "./strip";
 
 type StageId = "extract" | "trace" | "lock" | "draft";
+const MAX_FIXES_LABEL = 15; // mirrors MAX_FIXES in actions/orchestrate.ts
+
 type StageStatus = "waiting" | "active" | "done" | "failed" | "skipped";
 interface StageState {
   status: StageStatus;
@@ -82,12 +84,22 @@ export default function Workbench() {
   async function loadSample() {
     const rfpToken = ++readToken.current.rfp;
     const proposalToken = ++readToken.current.proposal;
-    const [rfp, proposal] = await Promise.all([
-      fetch("/samples/rfp-larkspur-311.md").then((r) => r.text()),
-      fetch("/samples/proposal-halcyon.md").then((r) => r.text()),
-    ]);
+    const owned = () => rfpToken === readToken.current.rfp && proposalToken === readToken.current.proposal;
+    const get = async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`The sample could not be loaded (HTTP ${res.status}).`);
+      return res.text();
+    };
+    let rfp: string, proposal: string;
+    try {
+      [rfp, proposal] = await Promise.all([get("/samples/rfp-larkspur-311.md"), get("/samples/proposal-halcyon.md")]);
+    } catch (e) {
+      // Leave both documents as they are; only report if nothing newer took over.
+      if (owned()) setError(e instanceof Error ? e.message : "The sample could not be loaded.");
+      return;
+    }
     // An upload or typing during the fetch supersedes the sample.
-    if (rfpToken !== readToken.current.rfp || proposalToken !== readToken.current.proposal) return;
+    if (!owned()) return;
     setRfpText(rfp);
     setProposalText(proposal);
     setRfpTitle("City of Larkspur RFP LDIT-2026-114: Citizen Services Portal & 311");
@@ -109,6 +121,9 @@ export default function Workbench() {
         setRfpTitle((t) => t || titleFrom(res.data.text));
       } else setProposalText(res.data.text);
       setFiles((f) => ({ ...f, [which]: res.data.name }));
+    } catch (e) {
+      // A failed request (network, body too large) is reported only if this read is still current.
+      if (token === readToken.current[which]) setError(e instanceof Error ? e.message : "The file could not be read.");
     } finally {
       setReading((r) => ({ ...r, [which]: r[which] - 1 }));
     }
@@ -157,7 +172,13 @@ export default function Workbench() {
       if (!tr.ok) throw Object.assign(new Error(tr.error), { stage: "trace" as StageId });
       const l = tr.data.lock;
       const end = Date.now();
-      patch("trace", { status: "done", endedAt: end, note: `${plural(tr.data.matrix.length, "requirement")} judged, ${plural(l.quotes_claimed, "quote")} cited.` });
+      const judged = tr.data.matrix.filter((m) => !m.flags.includes("not_assessed")).length;
+      const unassessed = tr.data.matrix.length - judged;
+      patch("trace", {
+        status: "done",
+        endedAt: end,
+        note: `${plural(judged, "requirement")} judged, ${plural(l.quotes_claimed, "quote")} cited.${unassessed ? ` ${plural(unassessed, "requirement")} could not be assessed; run again to retry.` : ""}`,
+      });
       patch("lock", {
         status: "done",
         endedAt: end,
@@ -183,7 +204,7 @@ export default function Workbench() {
             rm.data.guard.specifics_flagged
               ? `${plural(rm.data.guard.specifics_flagged, "unsupported specific or changed commitment", "unsupported specifics or changed commitments")} marked for confirmation.`
               : "Nothing needed marking for confirmation."
-          }${rm.data.skipped ? ` ${n(rm.data.skipped)} lower-priority gaps left without a draft.` : ""}`,
+          }${rm.data.skipped ? ` ${plural(rm.data.skipped, "gap")} left without a draft (beyond the ${MAX_FIXES_LABEL}-fix limit or not returned by the model).` : ""}`,
         });
         setRemediation(rm.data);
       }
@@ -381,6 +402,7 @@ export default function Workbench() {
               proposal={analysedProposal}
               focus={focus}
               drafting={stages.draft.status === "active"}
+              traceFailed={stages.trace.status === "failed"}
             />
           )}
         </div>
@@ -401,7 +423,7 @@ function DocField(props: {
   value: string;
   onChange: (v: string) => void;
   fileName?: string;
-  onFile: (f: File) => void;
+  onFile: (f: File) => Promise<void> | void;
 }) {
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -411,6 +433,8 @@ function DocField(props: {
     setBusy(true);
     try {
       await props.onFile(f);
+    } catch {
+      // upload() reports its own errors; never leave an unhandled rejection here.
     } finally {
       setBusy(false);
     }
