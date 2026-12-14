@@ -1,0 +1,128 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkResults, computeCoverage, findQuote, normalizeWithMap, toModelStatus } from "./verify.ts";
+import type { Criterion } from "./rubric.ts";
+
+const draft = `Last semester four of us built a library app for our DBMS course. I handled the database schema while two teammates built the interface.
+
+The schema work went well because we agreed on the tables in the first week. Our deadlines slipped because nobody “owned” testing — a gap we noticed too late.
+
+I learned that I should speak up earlier when I see a gap.`;
+
+const criteria: Criterion[] = [
+  { id: "C1", criterion: "Describes the situation", marks: 10 },
+  { id: "C2", criterion: "Analyses what went well and badly", marks: 20 },
+  { id: "C3", criterion: "Action plan for next time", marks: 10 },
+];
+
+test("finds an exact quote and reports its paragraph and position", () => {
+  const q = "The schema work went well because we agreed on the tables";
+  const m = findQuote(draft, q);
+  assert.equal(m.found, true);
+  assert.equal(m.paragraph, 2);
+  assert.equal(draft.slice(m.start!, m.end!), q);
+});
+
+test("matching ignores case, curly quotes, dash styles, extra spaces and wrapping quotes", () => {
+  const m = findQuote(draft, `"nobody "owned" testing - a gap we   noticed too late."`);
+  assert.equal(m.found, true);
+  assert.equal(m.paragraph, 2);
+  assert.equal(draft.slice(m.start!, m.end!), "nobody “owned” testing — a gap we noticed too late.");
+});
+
+test("a quote that adds a full stop the draft doesn't have still matches", () => {
+  const m = findQuote(draft, "I handled the database schema.");
+  assert.equal(m.found, true);
+  assert.equal(draft.slice(m.start!, m.end!), "I handled the database schema");
+});
+
+test("a paraphrased or stitched quote is not found", () => {
+  assert.equal(findQuote(draft, "The schema work was successful because we agreed on tables").found, false);
+  assert.equal(findQuote(draft, "built a library app ... nobody owned testing").found, false);
+  assert.equal(findQuote(draft, "").found, false);
+  assert.equal(findQuote(draft, '""').found, false);
+});
+
+test("normalizeWithMap keeps a map back to the original text", () => {
+  const { norm, map } = normalizeWithMap("  A  “B”​—C ");
+  assert.equal(norm, 'a "b"-c');
+  assert.equal(map.length, norm.length);
+});
+
+test("status words are normalised", () => {
+  assert.equal(toModelStatus("MET"), "met");
+  assert.equal(toModelStatus("partially_met"), "partial");
+  assert.equal(toModelStatus("Not met"), "missing");
+  assert.equal(toModelStatus("great"), null);
+  assert.equal(toModelStatus(3), null);
+});
+
+test("a verified quote keeps the model's status; a missing one is never counted", () => {
+  const report = checkResults(
+    criteria,
+    [
+      { criterion_id: "C1", status: "met", evidence_quote: "four of us built a library app for our DBMS course", reasoning: "r", next_step: "n" },
+      { criterion_id: "c2", status: "partial", evidence_quote: "Our deadlines slipped because nobody", reasoning: "r", next_step: "n" },
+      { criterion_id: "C3", status: "missing", evidence_quote: "should be ignored", reasoning: "r", next_step: "n" },
+    ],
+    draft,
+  );
+  assert.deepEqual(report.results.map((r) => r.status), ["met", "partial", "missing"]);
+  assert.equal(report.results[2].quote, "");
+  // (10*1 + 20*0.5 + 10*0) / 40
+  assert.equal(report.coverage.percent, 50);
+  assert.equal(report.coverage.weighted, true);
+  assert.deepEqual(report.issues, []);
+});
+
+test("a hallucinated quote downgrades met to unverified and earns nothing", () => {
+  const report = checkResults(
+    criteria,
+    [
+      { criterion_id: "C1", status: "met", evidence_quote: "I created a detailed action plan for the next project", reasoning: "", next_step: "" },
+      { criterion_id: "C2", status: "met", evidence_quote: "", reasoning: "", next_step: "" },
+      { criterion_id: "C3", status: "met", evidence_quote: "speak up earlier", reasoning: "", next_step: "" },
+    ],
+    draft,
+  );
+  assert.deepEqual(report.results.map((r) => r.status), ["unverified", "unverified", "unverified"]);
+  assert.ok(report.results.every((r) => r.note));
+  assert.equal(report.results[2].match.found, true, "short quote exists but is too short to count");
+  assert.equal(report.coverage.percent, 0);
+});
+
+test("skipped, duplicate, unknown and malformed results are handled", () => {
+  const report = checkResults(
+    criteria,
+    [
+      null,
+      "junk",
+      { criterion_id: "C9", status: "met", evidence_quote: "x" },
+      { criterion_id: "C1", status: "great", evidence_quote: "" },
+      { criterion_id: "C2", status: "missing" },
+      { criterion_id: "C2", status: "met", evidence_quote: "The schema work went well because we agreed" },
+    ],
+    draft,
+  );
+  assert.deepEqual(report.results.map((r) => r.status), ["not_assessed", "missing", "not_assessed"]);
+  assert.equal(report.issues.length, 2);
+  assert.equal(checkResults(criteria, "not an array", draft).results.every((r) => r.status === "not_assessed"), true);
+});
+
+test("coverage is unweighted when any criterion has no marks", () => {
+  const mixed: Criterion[] = [
+    { id: "C1", criterion: "a", marks: 30 },
+    { id: "C2", criterion: "b", marks: null },
+  ];
+  const report = checkResults(
+    mixed,
+    [
+      { criterion_id: "C1", status: "missing" },
+      { criterion_id: "C2", status: "met", evidence_quote: "I learned that I should speak up earlier" },
+    ],
+    draft,
+  );
+  assert.equal(report.coverage.weighted, false);
+  assert.equal(report.coverage.percent, 50);
+  assert.equal(computeCoverage([]).percent, 0);
+});
