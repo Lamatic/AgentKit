@@ -33,11 +33,12 @@ function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/[^a-
 /** True when the number is written somewhere in the source text (any Indian/Western comma style). */
 function seenIn(text, value) {
   if (value == null) return false;
-  var digits = String(text || "").replace(/,/g, "");
-  var a = String(value), b = r2(value).toFixed(2);
-  var re = function (t) { return new RegExp("(^|[^0-9.])" + t.replace(".", "\\.") + "(?![0-9])"); };
-  if (re(a).test(digits) || re(b).test(digits)) return true;
-  if (Math.round(value) === value && re(value + ".00").test(digits)) return true;
+  // Pull every complete number out of the text (commas dropped, sign and decimals kept)
+  // and compare values, so 12 does not match "12.5" and 123 does not match "-123".
+  var tokens = String(text || "").replace(/(\d),(?=\d)/g, "$1").match(/-?\d+(?:\.\d+)?/g) || [];
+  for (var i = 0; i < tokens.length; i++) {
+    if (Math.abs(parseFloat(tokens[i]) - value) < 1e-9) return true;
+  }
   return false;
 }
 
@@ -60,10 +61,12 @@ function checkGstin(g) {
 /** Find the best-matching line in a list: same HSN first, else most shared words. */
 function findLine(item, list, used) {
   var best = -1, bestScore = 0;
-  var words = norm(item.description).split(" ").filter(function (w) { return w.length > 2; });
+  var desc = norm(item.description);
+  var words = desc.split(" ").filter(function (w) { return w.length > 0; });
   for (var i = 0; i < list.length; i++) {
     if (used[i]) continue;
     var o = list[i], score = 0;
+    if (desc && norm(o.description) === desc) score += 100;
     if (item.hsn && o.hsn && String(item.hsn).trim() === String(o.hsn).trim()) score += 5;
     var ow = " " + norm(o.description) + " ";
     words.forEach(function (w) { if (ow.indexOf(" " + w + " ") !== -1) score += 1; });
@@ -113,10 +116,17 @@ function audit(data, texts) {
   var usedPo = {}, usedGrn = {}, lines = [];
   var taxableSum = 0, cgstSum = 0, sgstSum = 0, igstSum = 0, overbilled = 0, atRiskTax = 0, notOnPo = 0, wrongType = [];
 
+  if (!invLines.length) add("review", "NO_LINES", null, "No line items could be read from the invoice, so nothing was checked.");
+  if (!poLines.length) add("review", "NO_PO_LINES", null, "No line items could be read from the purchase order.");
+  var blank = function (x) { return x == null || String(x).trim() === ""; };
+
   invLines.forEach(function (il, idx) {
     var label = idx + 1;
+    ["quantity", "rate", "amount"].forEach(function (f) {
+      if (blank(il[f])) add("review", "MISSING_VALUE", label, "The invoice line has no " + f + ", so it could not be fully checked.");
+    });
     var qty = v(il.quantity, texts.invoice, label), rate = v(il.rate, texts.invoice, label);
-    var amount = v(il.amount, texts.invoice, label), gstRate = num(il.gst_rate);
+    var amount = v(il.amount, texts.invoice, label), gstRate = v(il.gst_rate, texts.invoice, label);
     var pi = findLine(il, poLines, usedPo), gi = findLine(il, grnLines, usedGrn);
     if (pi >= 0) usedPo[pi] = true;
     if (gi >= 0) usedGrn[gi] = true;
@@ -126,7 +136,7 @@ function audit(data, texts) {
     var row = { line: label, description: il.description, hsn: il.hsn || null, invoice_qty: qty, po_qty: poQty, received_qty: rcvQty, invoice_rate: rate, po_rate: poRate, status: "ok" };
 
     if (!pl) { add("hold", "NOT_ON_PO", label, "\"" + il.description + "\" is billed but is not on the purchase order."); row.status = "not on PO";
-      if (amount != null) { notOnPo += amount; atRiskTax += amount * (num(il.gst_rate) || 0) / 100; } }
+      if (amount != null) { notOnPo += amount; atRiskTax += amount * (gstRate || 0) / 100; } }
     if (!il.hsn) add("review", "HSN_MISSING", label, "HSN/SAC code missing for \"" + il.description + "\".");
 
     if (qty != null && poQty != null && qty > poQty)
@@ -143,22 +153,27 @@ function audit(data, texts) {
     var lineTaxable = amount != null ? amount : (qty != null && rate != null ? qty * rate : null);
     if (qty != null && rate != null && amount != null && Math.abs(qty * rate - amount) > TOL)
       add("hold", "LINE_MATH", label, qty + " x " + inr(rate) + " = " + inr(qty * rate) + ", but the invoice line says " + inr(amount) + ".");
-    if (lineTaxable != null && payableQty != null && fairRate != null) {
+    if (pl && lineTaxable != null && payableQty != null && fairRate != null) {
       var fair = payableQty * fairRate;
       if (lineTaxable - fair > TOL) { var ob = lineTaxable - fair; overbilled += ob; atRiskTax += ob * (gstRate || 0) / 100; row.status = "overbilled"; row.overbilled_by = r2(ob); }
     }
 
     // GST on the line
     if (gstRate != null && GST_RATES.indexOf(gstRate) === -1) add("hold", "GST_RATE_INVALID", label, gstRate + "% is not a valid GST slab.");
-    var cg = num(il.cgst), sg = num(il.sgst), ig = num(il.igst);
-    if (interState === true && (cg || sg)) wrongType.push(label);
-    if (interState === false && ig) wrongType.push(label);
-    if (gstRate != null && lineTaxable != null) {
+    // Tax columns: blank means "not printed", 0 is a real printed value.
+    var cg = blank(il.cgst) ? null : v(il.cgst, texts.invoice, label);
+    var sg = blank(il.sgst) ? null : v(il.sgst, texts.invoice, label);
+    var ig = blank(il.igst) ? null : v(il.igst, texts.invoice, label);
+    var hasSplit = cg != null || sg != null, hasIg = ig != null;
+    if (interState === true && hasSplit && ((cg || 0) + (sg || 0)) > 0) wrongType.push(label);
+    if (interState === false && hasIg && ig > 0) wrongType.push(label);
+    if (gstRate != null && lineTaxable != null && (hasSplit || hasIg)) {
       var expTax = lineTaxable * gstRate / 100, charged = (cg || 0) + (sg || 0) + (ig || 0);
-      if ((cg || sg || ig) && Math.abs(charged - expTax) > TOL)
+      if (Math.abs(charged - expTax) > TOL)
         add("hold", "GST_AMOUNT", label, "GST at " + gstRate + "% on " + inr(lineTaxable) + " should be " + inr(expTax) + ", invoice charges " + inr(charged) + ".");
-      if (cg && sg && Math.abs(cg - sg) > TOL) add("hold", "CGST_SGST_UNEQUAL", label, "CGST and SGST should be equal halves.");
     }
+    if (hasSplit && (cg == null || sg == null || Math.abs(cg - sg) > TOL))
+      add("hold", "CGST_SGST_UNEQUAL", label, "CGST and SGST should both be charged, in equal halves.");
     if (lineTaxable != null) taxableSum += lineTaxable;
     cgstSum += cg || 0; sgstSum += sg || 0; igstSum += ig || 0;
     lines.push(row);
@@ -171,6 +186,7 @@ function audit(data, texts) {
   poLines.forEach(function (pl, i) { if (!usedPo[i]) add("info", "PO_LINE_NOT_BILLED", null, "\"" + pl.description + "\" is on the PO but not on this invoice (maybe a later invoice)."); });
 
   // --- totals
+  if (blank(inv.grand_total)) add("review", "NO_TOTAL", "total", "Invoice grand total not found, so the total could not be checked.");
   var stated = v(inv.grand_total, texts.invoice, "total");
   var computed = taxableSum + cgstSum + sgstSum + igstSum;
   if (stated != null && Math.abs(stated - computed) > TOL)

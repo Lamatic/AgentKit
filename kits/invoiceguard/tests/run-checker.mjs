@@ -8,8 +8,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const kit = path.join(here, "..");
 export function runChecker(extracted, request) {
   const src = fs.readFileSync(path.join(kit, "scripts/invoice-audit_code-node-648_code.ts"), "utf8")
-    .replace("{{LLMNode_946.output}}", () => JSON.stringify({ generatedResponse: JSON.stringify(extracted) }))
-    .replace("{{triggerNode_1.output}}", () => JSON.stringify(request));
+    // One pass over the original source, so text inside the inserted values is never re-scanned.
+    .replace(/\{\{(LLMNode_946|triggerNode_1)\.output\}\}/g, (_, node) =>
+      node === "LLMNode_946" ? JSON.stringify({ generatedResponse: JSON.stringify(extracted) }) : JSON.stringify(request));
   const ctx = { output: undefined };
   vm.runInNewContext(src, ctx);
   return ctx.output;

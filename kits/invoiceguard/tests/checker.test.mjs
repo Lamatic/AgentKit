@@ -63,3 +63,71 @@ test("document text with $& or $' is passed through as plain text", () => {
   const out = runChecker(fx, r);
   assert.equal(out.verdict, "APPROVE");
 });
+
+// --- cases raised in review
+test("12 is not accepted when the document says 12.5", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].quantity = "12";
+  const r = { ...req, invoice_text: req.invoice_text.replace("94013000  12   6,200.00", "94013000  12.5   6,200.00") };
+  const out = runChecker(bad, r);
+  assert.ok(codes(out).includes("UNVERIFIED_VALUE"));
+});
+
+test("similar items are matched by their exact description", () => {
+  const { fx, req } = load("clean");
+  const f = clone(fx);
+  f.invoice.lines.reverse();
+  const out = runChecker(f, req);
+  assert.equal(out.verdict, "APPROVE");
+});
+
+test("a missing quantity or total is never approved", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].quantity = "";
+  bad.invoice.grand_total = "";
+  const out = runChecker(bad, req);
+  assert.ok(codes(out).includes("MISSING_VALUE"));
+  assert.ok(codes(out).includes("NO_TOTAL"));
+  assert.notEqual(out.verdict, "APPROVE");
+});
+
+test("an invoice with no readable lines is not approved", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines = [];
+  assert.notEqual(runChecker(bad, req).verdict, "APPROVE");
+});
+
+test("zero GST charged on an 18% line is caught", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].cgst = "0";
+  bad.invoice.lines[0].sgst = "0";
+  const r = { ...req, invoice_text: req.invoice_text + "\nCGST 0 SGST 0" };
+  assert.ok(codes(runChecker(bad, r)).includes("GST_AMOUNT"));
+});
+
+test("only one of CGST/SGST charged is caught", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].cgst = "";
+  bad.invoice.lines[0].sgst = "13,392.00";
+  const r = { ...req, invoice_text: req.invoice_text + "\nSGST 13,392.00" };
+  assert.ok(codes(runChecker(bad, r)).includes("CGST_SGST_UNEQUAL"));
+});
+
+test("an unordered line is counted once, not also as overbilling", () => {
+  const { fx, req } = load("mismatch");
+  const out = runChecker(fx, req);
+  assert.equal(out.money.not_on_po_taxable, 15000);
+  assert.equal(out.money.overbilled_taxable, 154000);
+});
+
+test("a description containing a template placeholder does not break the runner", () => {
+  const { fx, req } = load("clean");
+  const f = clone(fx);
+  f.invoice.lines[0].description = "{{triggerNode_1.output}} chair";
+  assert.ok(runChecker(f, req).verdict);
+});
