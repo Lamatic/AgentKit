@@ -56,3 +56,10 @@ test("garbage from the extractor gives a review, not a crash", () => {
   const out = runChecker("not json at all", req);
   assert.equal(out.verdict, "REVIEW");
 });
+
+test("document text with $& or $' is passed through as plain text", () => {
+  const { fx, req } = load("clean");
+  const r = { ...req, invoice_text: req.invoice_text + "\nNote: pay via $& or $' only" };
+  const out = runChecker(fx, r);
+  assert.equal(out.verdict, "APPROVE");
+});

@@ -1,10 +1,15 @@
 {
   "name": "invoiceguard",
   "author": "Rahul Ranjan",
-  "repository": { "type": "git", "url": "https://github.com/Lamatic/AgentKit" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lamatic/AgentKit"
+  },
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -15,7 +20,7 @@
   "dependencies": {
     "lamatic": "^0.3.2",
     "lucide-react": "^0.454.0",
-    "next": "16.2.10",
+    "next": "16.5.1",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
@@ -25,7 +30,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

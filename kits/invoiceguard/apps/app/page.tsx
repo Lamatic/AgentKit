@@ -35,7 +35,11 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
 
-  const set = (k: keyof AuditInput, v: string) => setDocs((d) => ({ ...d, [k]: v }));
+  // Any change to a document makes the old verdict stale, so clear it.
+  const set = (k: keyof AuditInput, v: string) => {
+    setDocs((d) => ({ ...d, [k]: v }));
+    setResult(null);
+  };
 
   async function readFile(k: keyof AuditInput, file?: File) {
     if (!file) return;
@@ -89,14 +93,25 @@ export default function Home() {
                 <h2 className="flex items-center gap-2 font-medium"><FileText size={16} />{d.title}</h2>
                 <p className="text-xs" style={{ color: "var(--muted)" }}>{d.hint}</p>
               </div>
-              <label className="cursor-pointer text-xs underline" style={{ color: "var(--accent)" }}>
+              <label className="cursor-pointer rounded text-xs underline focus-within:outline focus-within:outline-2" style={{ color: "var(--accent)" }}>
                 <Upload size={12} className="mr-1 inline" />.txt
-                <input type="file" accept=".txt,.csv,.md,text/plain" className="hidden" onChange={(e) => readFile(d.key, e.target.files?.[0])} />
+                <input
+                  type="file"
+                  accept=".txt,.csv,.md,text/plain"
+                  className="sr-only"
+                  aria-label={`Upload ${d.title.toLowerCase()} as a text file`}
+                  disabled={pending}
+                  onChange={(e) => {
+                    readFile(d.key, e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
               </label>
             </div>
             <textarea
               value={docs[d.key]}
               onChange={(e) => set(d.key, e.target.value)}
+              readOnly={pending}
               placeholder={`Paste the ${d.title.toLowerCase()} text`}
               className="h-56 w-full resize-y rounded-lg border bg-transparent p-2 text-xs leading-relaxed outline-none"
               style={{ borderColor: "var(--line)" }}
@@ -214,7 +229,15 @@ export default function Home() {
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="font-medium">Draft email to the vendor</h3>
                     <button
-                      onClick={() => { navigator.clipboard.writeText(email); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(email);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 1500);
+                        } catch {
+                          setError("Couldn't copy to the clipboard. Select the email text and copy it by hand.");
+                        }
+                      }}
                       className="text-xs" style={{ color: "var(--accent)" }}
                     >
                       <Copy size={12} className="mr-1 inline" />{copied ? "Copied" : "Copy"}
