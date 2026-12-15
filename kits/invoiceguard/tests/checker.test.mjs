@@ -131,3 +131,31 @@ test("a description containing a template placeholder does not break the runner"
   f.invoice.lines[0].description = "{{triggerNode_1.output}} chair";
   assert.ok(runChecker(f, req).verdict);
 });
+
+test("an unreadable rate or total is flagged, not skipped", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].rate = "N/A";
+  bad.invoice.grand_total = "N/A";
+  const out = runChecker(bad, req);
+  assert.ok(codes(out).includes("MISSING_VALUE"));
+  assert.ok(codes(out).includes("NO_TOTAL"));
+  assert.notEqual(out.verdict, "APPROVE");
+});
+
+test("held amount only counts GST the invoice actually charges", () => {
+  const { fx, req } = load("mismatch");
+  const f = clone(fx);
+  f.invoice.lines[3].cgst = "0";
+  f.invoice.lines[3].sgst = "0";
+  const r = { ...req, invoice_text: req.invoice_text + "\nCGST 0 SGST 0" };
+  assert.equal(runChecker(f, r).money.amount_to_hold, 199420 - 2700);
+});
+
+test("a printed zero CGST next to IGST is not treated as split tax", () => {
+  const { fx, req } = load("clean");
+  const f = clone(fx);
+  Object.assign(f.invoice.lines[0], { cgst: "0", sgst: "", igst: "13,392.00" });
+  const r = { ...req, invoice_text: req.invoice_text + "\nCGST 0\nIGST 13,392.00" };
+  assert.ok(!codes(runChecker(f, r)).includes("CGST_SGST_UNEQUAL"));
+});

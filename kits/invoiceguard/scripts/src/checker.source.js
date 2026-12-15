@@ -123,10 +123,18 @@ function audit(data, texts) {
   invLines.forEach(function (il, idx) {
     var label = idx + 1;
     ["quantity", "rate", "amount"].forEach(function (f) {
-      if (blank(il[f])) add("review", "MISSING_VALUE", label, "The invoice line has no " + f + ", so it could not be fully checked.");
+      if (num(il[f]) == null) add("review", "MISSING_VALUE", label, "The invoice line has no readable " + f + ", so it could not be fully checked.");
     });
     var qty = v(il.quantity, texts.invoice, label), rate = v(il.rate, texts.invoice, label);
     var amount = v(il.amount, texts.invoice, label), gstRate = v(il.gst_rate, texts.invoice, label);
+    // Tax columns: blank means "not printed", 0 is a real printed value.
+    var cg = blank(il.cgst) ? null : v(il.cgst, texts.invoice, label);
+    var sg = blank(il.sgst) ? null : v(il.sgst, texts.invoice, label);
+    var ig = blank(il.igst) ? null : v(il.igst, texts.invoice, label);
+    var hasSplit = cg != null || sg != null, hasIg = ig != null, charged = (cg || 0) + (sg || 0) + (ig || 0);
+    var lineTaxable = amount != null ? amount : (qty != null && rate != null ? qty * rate : null);
+    // Tax to hold on part of this line: share of the tax actually charged, else the printed rate.
+    var taxOn = function (x) { return (hasSplit || hasIg) ? (lineTaxable > 0 ? x * charged / lineTaxable : 0) : x * (gstRate || 0) / 100; };
     var pi = findLine(il, poLines, usedPo), gi = findLine(il, grnLines, usedGrn);
     if (pi >= 0) usedPo[pi] = true;
     if (gi >= 0) usedGrn[gi] = true;
@@ -136,7 +144,7 @@ function audit(data, texts) {
     var row = { line: label, description: il.description, hsn: il.hsn || null, invoice_qty: qty, po_qty: poQty, received_qty: rcvQty, invoice_rate: rate, po_rate: poRate, status: "ok" };
 
     if (!pl) { add("hold", "NOT_ON_PO", label, "\"" + il.description + "\" is billed but is not on the purchase order."); row.status = "not on PO";
-      if (amount != null) { notOnPo += amount; atRiskTax += amount * (gstRate || 0) / 100; } }
+      if (amount != null) { notOnPo += amount; atRiskTax += taxOn(amount); } }
     if (!il.hsn) add("review", "HSN_MISSING", label, "HSN/SAC code missing for \"" + il.description + "\".");
 
     if (qty != null && poQty != null && qty > poQty)
@@ -150,29 +158,23 @@ function audit(data, texts) {
     var payableQty = [qty, poQty, rcvQty].filter(function (x) { return x != null; });
     payableQty = payableQty.length ? Math.min.apply(null, payableQty) : null;
     var fairRate = (rate != null && poRate != null) ? Math.min(rate, poRate) : rate;
-    var lineTaxable = amount != null ? amount : (qty != null && rate != null ? qty * rate : null);
     if (qty != null && rate != null && amount != null && Math.abs(qty * rate - amount) > TOL)
       add("hold", "LINE_MATH", label, qty + " x " + inr(rate) + " = " + inr(qty * rate) + ", but the invoice line says " + inr(amount) + ".");
     if (pl && lineTaxable != null && payableQty != null && fairRate != null) {
       var fair = payableQty * fairRate;
-      if (lineTaxable - fair > TOL) { var ob = lineTaxable - fair; overbilled += ob; atRiskTax += ob * (gstRate || 0) / 100; row.status = "overbilled"; row.overbilled_by = r2(ob); }
+      if (lineTaxable - fair > TOL) { var ob = lineTaxable - fair; overbilled += ob; atRiskTax += taxOn(ob); row.status = "overbilled"; row.overbilled_by = r2(ob); }
     }
 
     // GST on the line
     if (gstRate != null && GST_RATES.indexOf(gstRate) === -1) add("hold", "GST_RATE_INVALID", label, gstRate + "% is not a valid GST slab.");
-    // Tax columns: blank means "not printed", 0 is a real printed value.
-    var cg = blank(il.cgst) ? null : v(il.cgst, texts.invoice, label);
-    var sg = blank(il.sgst) ? null : v(il.sgst, texts.invoice, label);
-    var ig = blank(il.igst) ? null : v(il.igst, texts.invoice, label);
-    var hasSplit = cg != null || sg != null, hasIg = ig != null;
     if (interState === true && hasSplit && ((cg || 0) + (sg || 0)) > 0) wrongType.push(label);
     if (interState === false && hasIg && ig > 0) wrongType.push(label);
     if (gstRate != null && lineTaxable != null && (hasSplit || hasIg)) {
-      var expTax = lineTaxable * gstRate / 100, charged = (cg || 0) + (sg || 0) + (ig || 0);
+      var expTax = lineTaxable * gstRate / 100;
       if (Math.abs(charged - expTax) > TOL)
         add("hold", "GST_AMOUNT", label, "GST at " + gstRate + "% on " + inr(lineTaxable) + " should be " + inr(expTax) + ", invoice charges " + inr(charged) + ".");
     }
-    if (hasSplit && (cg == null || sg == null || Math.abs(cg - sg) > TOL))
+    if ((cg || 0) + (sg || 0) > 0 && (cg == null || sg == null || Math.abs(cg - sg) > TOL))
       add("hold", "CGST_SGST_UNEQUAL", label, "CGST and SGST should both be charged, in equal halves.");
     if (lineTaxable != null) taxableSum += lineTaxable;
     cgstSum += cg || 0; sgstSum += sg || 0; igstSum += ig || 0;
@@ -186,7 +188,7 @@ function audit(data, texts) {
   poLines.forEach(function (pl, i) { if (!usedPo[i]) add("info", "PO_LINE_NOT_BILLED", null, "\"" + pl.description + "\" is on the PO but not on this invoice (maybe a later invoice)."); });
 
   // --- totals
-  if (blank(inv.grand_total)) add("review", "NO_TOTAL", "total", "Invoice grand total not found, so the total could not be checked.");
+  if (num(inv.grand_total) == null) add("review", "NO_TOTAL", "total", "Invoice grand total not found, so the total could not be checked.");
   var stated = v(inv.grand_total, texts.invoice, "total");
   var computed = taxableSum + cgstSum + sgstSum + igstSum;
   if (stated != null && Math.abs(stated - computed) > TOL)
