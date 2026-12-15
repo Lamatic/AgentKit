@@ -1,0 +1,58 @@
+// node --test tests/
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runChecker, load } from "./run-checker.mjs";
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const codes = (out) => out.findings.map((f) => f.code);
+
+test("clean intra-state invoice is approved", () => {
+  const { fx, req } = load("clean");
+  const out = runChecker(fx, req);
+  assert.equal(out.verdict, "APPROVE");
+  assert.equal(out.findings.length, 0);
+});
+
+test("mismatch invoice is held with the right reasons and amount", () => {
+  const { fx, req } = load("mismatch");
+  const out = runChecker(fx, req);
+  assert.equal(out.verdict, "HOLD");
+  for (const c of ["QTY_OVER_RECEIVED", "RATE_ABOVE_PO", "NOT_ON_PO", "WRONG_TAX_TYPE"]) assert.ok(codes(out).includes(c), c);
+  assert.equal(out.money.overbilled_taxable, 154000);
+  assert.equal(out.money.amount_to_hold, 199420);
+});
+
+test("a number the extractor made up is not used", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].rate = "5,900.00"; // not written anywhere in the invoice
+  const out = runChecker(bad, req);
+  assert.ok(codes(out).includes("UNVERIFIED_VALUE"));
+  assert.notEqual(out.verdict, "APPROVE");
+});
+
+test("GSTIN with a wrong check character is caught", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.seller_gstin = "29AACCS4321M1Z6";
+  const r = { ...req, invoice_text: req.invoice_text.replace("29AACCS4321M1Z5", "29AACCS4321M1Z6") };
+  const out = runChecker(bad, r);
+  assert.ok(codes(out).includes("GSTIN_CHECKSUM"));
+});
+
+test("line maths and total errors are caught", () => {
+  const { fx, req } = load("clean");
+  const bad = clone(fx);
+  bad.invoice.lines[0].amount = "74,000.00";
+  bad.invoice.grand_total = "2,19,000.00";
+  const r = { ...req, invoice_text: req.invoice_text.replace("74,400.00    18", "74,000.00    18").replace("2,18,772.00", "2,19,000.00") };
+  const out = runChecker(bad, r);
+  assert.ok(codes(out).includes("LINE_MATH"));
+  assert.ok(codes(out).includes("TOTAL_MISMATCH"));
+});
+
+test("garbage from the extractor gives a review, not a crash", () => {
+  const { req } = load("clean");
+  const out = runChecker("not json at all", req);
+  assert.equal(out.verdict, "REVIEW");
+});

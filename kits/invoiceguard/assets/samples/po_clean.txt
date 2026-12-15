@@ -1,0 +1,9 @@
+NIMBUS LABS PRIVATE LIMITED
+Bengaluru, Karnataka   GSTIN: 29AAGCN5678K1ZO
+PURCHASE ORDER   PO No: NL/PO/2026/0398   Date: 25-11-2026
+Vendor: Sharda Office Interiors, Bengaluru (GSTIN 29AACCS4321M1Z5)
+
+#  Item                              HSN       Qty   Rate (Rs)   Amount (Rs)
+1  Ergonomic mesh office chair       94013000  12    6,200.00    74,400.00
+2  Height adjustable desk 120x60     94033010   6   18,500.00  1,11,000.00
+Sub total: 1,85,400.00   CGST 9%: 16,686.00   SGST 9%: 16,686.00   Total: 2,18,772.00

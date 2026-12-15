@@ -1,0 +1,23 @@
+VERTEX SYSTEMS PVT LTD
+Plot 18, Hinjewadi Phase 2, Pune, Maharashtra 411057
+GSTIN: 27AABCV1234F1ZO
+
+TAX INVOICE
+Invoice No: VS/26-27/1187     Invoice Date: 10-12-2026
+PO Ref: NL/PO/2026/0412
+Bill To: Nimbus Labs Private Limited, Bengaluru, Karnataka
+Buyer GSTIN: 29AAGCN5678K1ZO
+
+#  Description                            HSN/SAC    Qty   Rate       Taxable     GST%  CGST       SGST
+1  Dell Latitude 3550 Laptop (i5/16GB)    84713010   20    54,500.00  10,90,000.00 18   98,100.00  98,100.00
+2  Logitech MK270 Keyboard Mouse Combo    84716060   20     1,450.00     29,000.00 18    2,610.00   2,610.00
+3  LG 27MP400 27 inch Monitor             85285200   10     9,800.00     98,000.00 18    8,820.00   8,820.00
+4  Installation and setup charges         998713      1    15,000.00     15,000.00 18    1,350.00   1,350.00
+
+Taxable value: 12,32,000.00
+CGST: 1,10,880.00
+SGST: 1,10,880.00
+Grand Total: 14,53,760.00
+Amount in words: Fourteen lakh fifty three thousand seven hundred sixty only
+
+Bank: HDFC Bank, Pune. Payment due in 30 days.

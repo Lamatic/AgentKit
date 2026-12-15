@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f6f3;
+  --card: #ffffff;
+  --ink: #17170f;
+  --muted: #66655d;
+  --line: rgba(0, 0, 0, 0.09);
+  --hold: #b42318;
+  --hold-bg: #fdecea;
+  --review: #8a5a00;
+  --review-bg: #fff4dc;
+  --ok: #0a7a35;
+  --ok-bg: #e7f6ec;
+  --accent: #1f4fd1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11110d;
+    --card: #1a1a15;
+    --ink: #efeee8;
+    --muted: #a4a39a;
+    --line: rgba(255, 255, 255, 0.1);
+    --hold: #ff8a80;
+    --hold-bg: #3a1714;
+    --review: #f3c04f;
+    --review-bg: #33280f;
+    --ok: #6fdc95;
+    --ok-bg: #12301d;
+    --accent: #8aa8ff;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+textarea {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}

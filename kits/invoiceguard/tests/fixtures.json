@@ -1,0 +1,30 @@
+{
+ "mismatch": {
+  "po": {"po_number":"NL/PO/2026/0412","buyer_gstin":"29AAGCN5678K1ZO","lines":[
+   {"description":"Dell Latitude 3550 Laptop (i5/16GB)","hsn":"84713010","quantity":"20","rate":"52,000.00","amount":"10,40,000.00"},
+   {"description":"Logitech MK270 Keyboard Mouse Combo","hsn":"84716060","quantity":"20","rate":"1,450.00","amount":"29,000.00"},
+   {"description":"LG 27MP400 27 inch Monitor","hsn":"85285200","quantity":"10","rate":"9,800.00","amount":"98,000.00"}]},
+  "invoice": {"invoice_number":"VS/26-27/1187","invoice_date":"10-12-2026","po_reference":"NL/PO/2026/0412","seller_gstin":"27AABCV1234F1ZO","buyer_gstin":"29AAGCN5678K1ZO","lines":[
+   {"description":"Dell Latitude 3550 Laptop (i5/16GB)","hsn":"84713010","quantity":"20","rate":"54,500.00","amount":"10,90,000.00","gst_rate":"18","cgst":"98,100.00","sgst":"98,100.00","igst":""},
+   {"description":"Logitech MK270 Keyboard Mouse Combo","hsn":"84716060","quantity":"20","rate":"1,450.00","amount":"29,000.00","gst_rate":"18","cgst":"2,610.00","sgst":"2,610.00","igst":""},
+   {"description":"LG 27MP400 27 inch Monitor","hsn":"85285200","quantity":"10","rate":"9,800.00","amount":"98,000.00","gst_rate":"18","cgst":"8,820.00","sgst":"8,820.00","igst":""},
+   {"description":"Installation and setup charges","hsn":"998713","quantity":"1","rate":"15,000.00","amount":"15,000.00","gst_rate":"18","cgst":"1,350.00","sgst":"1,350.00","igst":""}],
+   "grand_total":"14,53,760.00"},
+  "grn": {"grn_number":"GRN-2026-1093","po_reference":"NL/PO/2026/0412","lines":[
+   {"description":"Dell Latitude 3550 Laptop (i5/16GB)","hsn":"","quantity_ordered":"20","quantity_received":"18"},
+   {"description":"Logitech MK270 Keyboard Mouse Combo","hsn":"","quantity_ordered":"20","quantity_received":"20"},
+   {"description":"LG 27MP400 27 inch Monitor","hsn":"","quantity_ordered":"10","quantity_received":"10"}]}
+ },
+ "clean": {
+  "po": {"po_number":"NL/PO/2026/0398","buyer_gstin":"29AAGCN5678K1ZO","lines":[
+   {"description":"Ergonomic mesh office chair","hsn":"94013000","quantity":"12","rate":"6,200.00","amount":"74,400.00"},
+   {"description":"Height adjustable desk 120x60","hsn":"94033010","quantity":"6","rate":"18,500.00","amount":"1,11,000.00"}]},
+  "invoice": {"invoice_number":"SOI/1442","invoice_date":"04-12-2026","po_reference":"NL/PO/2026/0398","seller_gstin":"29AACCS4321M1Z5","buyer_gstin":"29AAGCN5678K1ZO","lines":[
+   {"description":"Ergonomic mesh office chair","hsn":"94013000","quantity":"12","rate":"6,200.00","amount":"74,400.00","gst_rate":"18","cgst":"6,696.00","sgst":"6,696.00","igst":""},
+   {"description":"Height adjustable desk 120x60","hsn":"94033010","quantity":"6","rate":"18,500.00","amount":"1,11,000.00","gst_rate":"18","cgst":"9,990.00","sgst":"9,990.00","igst":""}],
+   "grand_total":"2,18,772.00"},
+  "grn": {"grn_number":"GRN-2026-1071","po_reference":"NL/PO/2026/0398","lines":[
+   {"description":"Ergonomic mesh office chair","hsn":"","quantity_ordered":"12","quantity_received":"12"},
+   {"description":"Height adjustable desk 120x60","hsn":"","quantity_ordered":"6","quantity_received":"6"}]}
+ }
+}
