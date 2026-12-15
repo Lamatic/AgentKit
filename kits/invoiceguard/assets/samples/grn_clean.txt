@@ -1,0 +1,5 @@
+GOODS RECEIPT NOTE  GRN-2026-1071  Date: 03-12-2026
+Against PO: NL/PO/2026/0398   Vendor: Sharda Office Interiors
+1  Ergonomic mesh office chair     Ordered 12   Received 12   OK
+2  Height adjustable desk 120x60   Ordered 6    Received 6    OK
+Received by: Arjun K

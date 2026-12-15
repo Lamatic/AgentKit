@@ -1,0 +1,11 @@
+NIMBUS LABS PRIVATE LIMITED - STORES
+GOODS RECEIPT NOTE
+GRN No: GRN-2026-1093       Date: 09-12-2026
+Against PO: NL/PO/2026/0412   Vendor: Vertex Systems Pvt Ltd
+
+#  Item                                   Qty Ordered   Qty Received   Remarks
+1  Dell Latitude 3550 Laptop (i5/16GB)    20            18             2 units short, vendor to send later
+2  Logitech MK270 Keyboard Mouse Combo    20            20             OK
+3  LG 27MP400 27 inch Monitor             10            10             OK
+
+Received by: Arjun K (Stores)

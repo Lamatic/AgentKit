@@ -1,0 +1,9 @@
+SHARDA OFFICE INTERIORS
+Peenya Industrial Area, Bengaluru, Karnataka   GSTIN: 29AACCS4321M1Z5
+TAX INVOICE   Invoice No: SOI/1442   Date: 04-12-2026   PO Ref: NL/PO/2026/0398
+Bill To: Nimbus Labs Private Limited   GSTIN: 29AAGCN5678K1ZO
+
+#  Description                     HSN       Qty  Rate       Taxable      GST%  CGST       SGST
+1  Ergonomic mesh office chair     94013000  12   6,200.00   74,400.00    18    6,696.00   6,696.00
+2  Height adjustable desk 120x60   94033010   6  18,500.00 1,11,000.00    18    9,990.00   9,990.00
+Taxable: 1,85,400.00   CGST: 16,686.00   SGST: 16,686.00   Grand Total: 2,18,772.00

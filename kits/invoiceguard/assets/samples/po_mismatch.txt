@@ -1,0 +1,19 @@
+NIMBUS LABS PRIVATE LIMITED
+4th Floor, Prestige Tech Park, Bengaluru, Karnataka 560103
+GSTIN: 29AAGCN5678K1ZO
+
+PURCHASE ORDER
+PO No: NL/PO/2026/0412          PO Date: 02-12-2026
+Vendor: Vertex Systems Pvt Ltd, Pune (GSTIN 27AABCV1234F1ZO)
+
+#  Item                                   HSN        Qty   Rate (Rs)    Amount (Rs)
+1  Dell Latitude 3550 Laptop (i5/16GB)    84713010   20    52,000.00    10,40,000.00
+2  Logitech MK270 Keyboard Mouse Combo    84716060   20     1,450.00       29,000.00
+3  LG 27MP400 27 inch Monitor             85285200   10     9,800.00       98,000.00
+
+Sub total: 11,67,000.00
+IGST @ 18%: 2,10,060.00
+PO Total: 13,77,060.00
+
+Delivery to Bengaluru office. Payment 30 days from receipt of goods.
+Approved by: Priya Raman, Procurement

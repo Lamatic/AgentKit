@@ -1,0 +1,10 @@
+node_modules
+.next
+.env
+.env.local
+next-env.d.ts
+*.log
+scripts/src/.tmp.js
+
+# root .gitignore ignores scripts/, this kit keeps its checker there
+!scripts/
