@@ -125,6 +125,10 @@ function audit(data, texts) {
     ["quantity", "rate", "amount"].forEach(function (f) {
       if (num(il[f]) == null) add("review", "MISSING_VALUE", label, "The invoice line has no readable " + f + ", so it could not be fully checked.");
     });
+    // Tax columns may be blank (not printed), but a printed value must be a number.
+    ["gst_rate", "cgst", "sgst", "igst"].forEach(function (f) {
+      if (!blank(il[f]) && num(il[f]) == null) add("review", "MISSING_VALUE", label, "The invoice line's " + f + " could not be read, so GST could not be fully checked.");
+    });
     var qty = v(il.quantity, texts.invoice, label), rate = v(il.rate, texts.invoice, label);
     var amount = v(il.amount, texts.invoice, label), gstRate = v(il.gst_rate, texts.invoice, label);
     // Tax columns: blank means "not printed", 0 is a real printed value.

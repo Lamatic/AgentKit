@@ -159,3 +159,12 @@ test("a printed zero CGST next to IGST is not treated as split tax", () => {
   const r = { ...req, invoice_text: req.invoice_text + "\nCGST 0\nIGST 13,392.00" };
   assert.ok(!codes(runChecker(f, r)).includes("CGST_SGST_UNEQUAL"));
 });
+
+test("an unreadable printed tax value is flagged", () => {
+  const { fx, req } = load("clean");
+  const f = clone(fx);
+  Object.assign(f.invoice.lines[0], { cgst: "N/A", sgst: "" });
+  const out = runChecker(f, req);
+  assert.ok(codes(out).includes("MISSING_VALUE"));
+  assert.notEqual(out.verdict, "APPROVE");
+});
