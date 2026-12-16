@@ -2,10 +2,10 @@ Score the applicant against this evaluation frame.
 
 <evaluation_frame>
 Mandatory requirements:
-{{InstructorLLMNode_101.output.mandatory_requirements}}
+{{InstructorLLMNode_208.output.mandatory_requirements}}
 
 Evaluation criteria:
-{{InstructorLLMNode_101.output.evaluation_criteria}}
+{{InstructorLLMNode_208.output.evaluation_criteria}}
 </evaluation_frame>
 
 <applicant_profile>
