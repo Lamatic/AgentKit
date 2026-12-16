@@ -131,7 +131,9 @@ export function cleanQuote(quote: string): string {
   return quote.replace(WRAPPERS, "");
 }
 
-const WORD_CHAR = /[\p{L}\p{N}_]/u;
+// letters, digits and combining marks (accents, and vowel signs in scripts like Devanagari),
+// so a quote can't stop between a letter and the mark that belongs to it
+const WORD_CHAR = /[\p{L}\p{N}\p{M}_]/u;
 
 // the whole character just before / at a UTF-16 index, so a letter stored as two
 // UTF-16 units isn't looked at half at a time
@@ -263,7 +265,9 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
         note: "The quote given as evidence isn't in your draft word for word, so this isn't counted. Check this criterion yourself.",
       };
     }
-    if (wordCount(cleanQuote(quote)) < MIN_QUOTE_WORDS) {
+    // count the words in what actually matched in the draft, not in the model's text,
+    // which can have an ellipsis or other punctuation the matcher dropped
+    if (wordCount(draft.slice(match.start!, match.end!)) < MIN_QUOTE_WORDS) {
       return {
         ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
         note: `The evidence is too short (under ${MIN_QUOTE_WORDS} words) to show this criterion is covered, so it isn't counted.`,

@@ -167,3 +167,22 @@ test("letters outside the basic plane still count as part of a word", () => {
   assert.equal(findQuote(text, "the end of a long word").found, false);
   assert.equal(findQuote(text, "the end of a long word𐐷").found, true);
 });
+
+test("a quote can't stop before an accent or vowel sign that belongs to the letter", () => {
+  // "café" with a separate combining accent, and Hindi "कि" (क + vowel sign ि)
+  const french = "We met at the café near the library every Friday.";
+  assert.equal(findQuote(french, "We met at the cafe").found, false);
+  const hindi = "मुझे लगता है कि टीम ने अच्छा काम किया।";
+  assert.equal(findQuote(hindi, "मुझे लगता है क").found, false);
+  assert.equal(findQuote(hindi, "मुझे लगता है कि").found, true);
+});
+
+test("the minimum length is counted on what matched, not on the model's punctuation", () => {
+  const text = "Our team met every Friday to plan the week ahead.";
+  const report = checkResults(
+    [{ id: "C1", criterion: "Describes the team routine", marks: null }],
+    [{ criterion_id: "C1", status: "met", evidence_quote: "met every Friday ..." }],
+    text,
+  );
+  assert.equal(report.results[0].status, "unverified");
+});
