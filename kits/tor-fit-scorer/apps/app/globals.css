@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  /* System font stacks: no network fetch at build time. */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Iowan Old Style", "Charter", "Georgia", "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", "Menlo", "Consolas", monospace;
+
+  --color-paper: #f7f5f0;
+  --color-ink: #1c1b19;
+  --color-muted: #6b675f;
+  --color-rule: #dedad1;
+  --color-go: #1f7a4d;
+  --color-fix: #b26b00;
+  --color-nogo: #b3261e;
+  --color-accent: #23395b;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: #23395b22;
+}
+
+.prose-letter h1,
+.prose-letter h2,
+.prose-letter h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+
+.prose-letter p {
+  margin: 0 0 0.85rem;
+  line-height: 1.65;
+}
+
+.prose-letter ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  margin: 0 0 0.85rem;
+}
+
+.prose-letter li {
+  margin-bottom: 0.3rem;
+}

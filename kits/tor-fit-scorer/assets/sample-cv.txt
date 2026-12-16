@@ -1,0 +1,33 @@
+AMINA YUSUF (fictional – sample data)
+Solutions & Enterprise Architect
+Email: amina.yusuf@example.com
+
+PROFILE
+Solutions architect with 11 years of experience designing and delivering government and financial-sector information systems across East Africa. Led the technical design of a national data exchange layer based on X-Road connecting 14 government agencies. Comfortable working with ministries, development partners and implementation vendors.
+
+EDUCATION
+- MSc Information Systems, University of Nairobi (2014)
+- BSc Computer Science, Makerere University (2011)
+
+EXPERIENCE
+Independent Consultant – Digital Government Architecture (2019 – present)
+- Lead architect for the national government data exchange platform (X-Road) for a Ministry of ICT in East Africa, funded by the World Bank; designed the security server topology, PKI and onboarding process for 14 agencies.
+- Designed the integration architecture for a social registry linking civil registration, health and education databases for a cash transfer programme.
+- Reviewed vendor technical proposals and acceptance test plans for a national digital ID rollout.
+- Delivered 9 hands-on training workshops on API design and interoperability standards to over 200 government ICT officers.
+
+Senior Systems Architect – Mobile Payments Company, Nairobi (2015 – 2019)
+- Architected the integration of mobile money with 30 banks and 3 utility billers, handling 2 million transactions per day.
+- Introduced an API gateway and service catalogue that cut partner onboarding time from 3 months to 3 weeks.
+
+Software Engineer – Banking Software House, Kampala (2013 – 2015)
+- Built core banking integration modules for microfinance institutions.
+
+SKILLS
+Enterprise architecture, X-Road, REST and SOAP APIs, PKI, identity management, cloud and on-premise deployment, vendor management.
+
+LANGUAGES
+English (fluent), Swahili (fluent), Somali (working knowledge).
+
+REFEREES
+Available on request.

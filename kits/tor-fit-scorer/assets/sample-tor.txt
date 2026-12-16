@@ -1,0 +1,55 @@
+REQUEST FOR EXPRESSIONS OF INTEREST (CONSULTING SERVICES – INDIVIDUAL CONSULTANT)
+
+Republic of Kantara (fictional – sample data)
+Ministry of Digital Economy
+Digital Public Infrastructure Acceleration Project (DPIAP)
+Credit No.: IDA-0000-KT (sample)
+Assignment Title: Enterprise Architect – Government Interoperability Platform
+Reference No.: KT-MDE-DPIAP-CS-INDV-014
+
+1. Background
+The Government of Kantara has received financing from the International Development Association (IDA) toward the cost of the Digital Public Infrastructure Acceleration Project and intends to apply part of the proceeds for consulting services. The Ministry of Digital Economy (MDE) is establishing a national data exchange layer to allow ministries, departments and agencies to securely share data and deliver integrated e-services.
+
+2. Objective of the Assignment
+The Enterprise Architect will design the target architecture for the Government Interoperability Platform, define integration standards, and guide the implementation vendor through deployment of the national data exchange layer and the first ten connected services.
+
+3. Scope of Work
+- Assess the current state of government systems, data registries and network infrastructure.
+- Design the target enterprise architecture, including security, identity and data-exchange components.
+- Prepare interoperability standards, API guidelines and onboarding procedures for agencies.
+- Review vendor designs, test plans and deliverables, and certify readiness for go-live.
+- Build the capacity of MDE technical staff through hands-on training and documentation.
+
+4. Duration
+The assignment is expected to take 12 months, with an estimated 180 working days, starting in the second quarter.
+
+5. Qualifications and Experience
+Minimum requirements (failure to meet any of these will lead to disqualification):
+- A minimum of a Master's degree in Computer Science, Information Technology, Information Systems or a related field.
+- At least 8 years of professional experience in designing and implementing large-scale government or enterprise information systems.
+- Demonstrated experience with at least one national or cross-government data exchange or interoperability platform (e.g. X-Road or equivalent).
+- Fluency in written and spoken English.
+
+Desirable:
+- Professional certification in enterprise architecture (TOGAF or equivalent).
+- Experience in Sub-Saharan Africa or similar low-resource contexts.
+- Experience with digital ID, payments or social registry systems.
+
+6. Evaluation Criteria
+Interested consultants will be evaluated on the following criteria:
+a) General qualifications and relevant education – 20 points
+b) Experience in designing and implementing interoperability / data-exchange platforms – 35 points
+c) Experience in large-scale government digital transformation projects – 25 points
+d) Experience in Sub-Saharan Africa or similar contexts – 10 points
+e) Capacity building and training experience – 10 points
+Total: 100 points. Minimum qualifying score: 70 points.
+
+7. Selection Method
+The consultant will be selected in accordance with the Individual Consultant Selection (INDV) method set out in the World Bank Procurement Regulations for IPF Borrowers.
+
+8. Submission
+Interested consultants must submit:
+- A cover letter (Expression of Interest) of no more than two pages describing how they meet the criteria.
+- A detailed CV, including names and contact details of three professional referees.
+- A signed declaration of no conflict of interest.
+Expressions of interest must be delivered by email to procurement@mde.example no later than 17:00 local time on 30 January 2027, with the subject line "EOI – Enterprise Architect – DPIAP".

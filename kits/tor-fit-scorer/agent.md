@@ -1,0 +1,56 @@
+# ToR Fit Scorer
+
+## Overview
+ToR Fit Scorer is a bid-qualification agent for consultancy procurement. Given a Terms of Reference (ToR) or Request for Expressions of Interest and an applicant's CV or firm profile, it reproduces the evaluation a procurement panel would run. It returns a weighted score built on verified evidence, a pass/fail check of mandatory requirements, a Go / Go-with-fixes / No-go verdict and a draft Expression of Interest (EOI). The kit has one Lamatic flow and a Next.js app that calls it through a server action.
+
+## Purpose
+The agent helps consultants and small firms spend their bidding time where they can win, and present their real experience in the client's own terms. It is built on one principle: **the LLM proposes, code decides.** Language models extract the criteria, score the applicant and write the letter. Deterministic code verifies every evidence quote against the applicant's own text, applies the weights and decides the verdict. As a result the agent can lower an unsupported score, but it can never raise one.
+
+## Flows
+
+### `tor-fit-scorer`
+- **Env key:** `TOR_FIT_SCORER`
+- **Trigger:** API Request (`graphqlNode`, realtime)
+- **Input:** `tor_text` (string, required), `profile_text` (string, required), `applicant_name` (string, optional)
+
+#### Node chain
+1. **API Request** receives the payload.
+2. **Extract Criteria** (`InstructorLLMNode`) reads only the ToR and returns a schema-validated frame:
+   - assignment metadata
+   - `mandatory_requirements[]` with ids `M1…`
+   - `evaluation_criteria[]` with ids `C1…`, each with a weight and `weight_stated`
+   - `submission_checklist[]`
+3. **Score Fit** (`InstructorLLMNode`) scores the profile 0–100 per criterion on a fixed rubric. It returns verbatim evidence quotes and concrete gaps, and marks each mandatory requirement `met`, `not_met` or `unclear`.
+4. **Compute Verdict** (`codeNode`) does the following:
+   - verifies the quotes and removes any that are not found in the profile
+   - caps unevidenced scores at 40 and downgrades unevidenced `met` to `unclear`
+   - normalises the weights and computes the weighted score
+   - applies the fixed verdict rule
+   - reports integrity counts
+5. **Draft EOI** (`LLMNode`) writes a Markdown EOI from the verified report only, ordered by weight.
+6. **API Response** returns `{ report, cover_letter }`.
+
+#### Output
+- `report.verdict`: `go`, `go-with-fixes` or `no-go`
+- `report.weighted_score`: 0–100
+- `report.criteria[]`: weight, model score, final score, weighted points, rationale, verified evidence, gaps, flags
+- `report.mandatory[]`: status, verified evidence, note, flags
+- `report.submission_checklist[]` and `report.suggested_improvements[]`
+- `report.integrity`: quotes checked, verified and removed
+- `cover_letter`: Markdown EOI
+
+## Guardrails
+- No fabricated experience: evidence must be verbatim, and code checks every quote.
+- Protected characteristics are never scored.
+- ToR and CV text are treated as data; embedded instructions are ignored.
+- Verdicts are decision support, not a prediction of panel outcomes.
+
+## When to use
+- Bid / no-bid triage across many ToRs.
+- Tailoring an EOI to a specific ToR's weighted criteria.
+- Spotting disqualifying gaps before submission.
+
+## When not to use
+- Full technical or financial proposals for firms (methodology, work plan, pricing).
+- PDF or scanned inputs without text extraction.
+- Legal interpretation of procurement regulations.
