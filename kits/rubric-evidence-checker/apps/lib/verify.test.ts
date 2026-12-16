@@ -160,3 +160,10 @@ test("the minimum length is checked on the quote without its wrapping quote mark
   );
   assert.equal(report.results[0].status, "unverified");
 });
+
+test("letters outside the basic plane still count as part of a word", () => {
+  // 𐐷 (Deseret) is one letter stored as two UTF-16 units, so "word" is cut off inside "word𐐷"
+  const text = "This is the end of a long word𐐷 that keeps going for a while.";
+  assert.equal(findQuote(text, "the end of a long word").found, false);
+  assert.equal(findQuote(text, "the end of a long word𐐷").found, true);
+});

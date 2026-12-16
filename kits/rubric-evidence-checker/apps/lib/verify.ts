@@ -133,12 +133,24 @@ export function cleanQuote(quote: string): string {
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
 
+// the whole character just before / at a UTF-16 index, so a letter stored as two
+// UTF-16 units isn't looked at half at a time
+function charBefore(s: string, i: number): string | undefined {
+  if (i <= 0) return undefined;
+  const low = s.charCodeAt(i - 1);
+  const start = low >= 0xdc00 && low <= 0xdfff && i >= 2 ? i - 2 : i - 1;
+  return String.fromCodePoint(s.codePointAt(start)!);
+}
+function charAt(s: string, i: number): string | undefined {
+  return i < s.length ? String.fromCodePoint(s.codePointAt(i)!) : undefined;
+}
+
 // A match has to start and end on whole words, so "We decided to use Go" doesn't match inside "Google".
 function wholeWords(hay: string, at: number, needle: string): boolean {
-  const before = hay[at - 1];
-  const after = hay[at + needle.length];
-  if (WORD_CHAR.test(needle[0]) && before !== undefined && WORD_CHAR.test(before)) return false;
-  if (WORD_CHAR.test(needle[needle.length - 1]) && after !== undefined && WORD_CHAR.test(after)) return false;
+  const before = charBefore(hay, at);
+  const after = charAt(hay, at + needle.length);
+  if (WORD_CHAR.test(charAt(needle, 0)!) && before !== undefined && WORD_CHAR.test(before)) return false;
+  if (WORD_CHAR.test(charBefore(needle, needle.length)!) && after !== undefined && WORD_CHAR.test(after)) return false;
   return true;
 }
 

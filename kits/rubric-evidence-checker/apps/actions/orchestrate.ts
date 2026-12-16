@@ -1,6 +1,6 @@
 "use server";
 
-import { executeFlow, unwrap } from "@/lib/lamatic-client";
+import { executeFlow, unwrap, UserFacingError } from "@/lib/lamatic-client";
 import { countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckReport } from "@/lib/verify";
@@ -81,7 +81,11 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
       draftWords: countWords(draft),
     };
   } catch (err) {
-    console.error("rubric-check failed:", err);
-    return { ok: false, error: err instanceof Error ? err.message : "Something went wrong. Please try again." };
+    // only messages written for students reach the browser, the rest stays in the server log
+    console.error("rubric-check failed:", err instanceof Error ? err.message.slice(0, 300) : "unknown error");
+    return {
+      ok: false,
+      error: err instanceof UserFacingError ? err.message : "Something went wrong on our side. Please try again.",
+    };
   }
 }

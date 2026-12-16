@@ -17,7 +17,7 @@ const results = [
   r("C7", "Uses sources", "not_assessed", 30),
 ];
 
-const UNVERIFIED = "Clear structure: check this one yourself. The evidence the AI gave isn't in your draft.";
+const UNVERIFIED = "Clear structure: check this one yourself. The AI's evidence for it didn't hold up.";
 
 test("bare IDs become the criterion and its next step, in the model's order", () => {
   assert.deepEqual(buildPriorities(results, ["C5", "C4"]), [
