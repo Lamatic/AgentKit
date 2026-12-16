@@ -17,6 +17,8 @@ export type CheckOutcome =
       criteria: Criterion[];
       report: CheckReport;
       summary: string;
+      /** shown instead of the AI's summary when the checker overruled any of its verdicts */
+      summaryNote: string | null;
       priorities: string[];
       draftWords: number;
     }
@@ -63,11 +65,18 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
     const summary = unwrap<unknown>(raw.summary);
     const priorities = unwrap<unknown>(raw.top_priorities);
 
+    // the model wrote its summary before we checked anything. If the checker overruled any of
+    // its verdicts, that summary can still say the draft is ready, so it isn't shown.
+    const overruled = report.results.filter((r) => r.status !== r.modelStatus).length;
+    const modelSummary = typeof summary === "string" ? summary : "";
+
     return {
       ok: true,
       criteria: parsed.criteria,
       report,
-      summary: typeof summary === "string" ? summary : "",
+      summary: overruled === 0 ? modelSummary : "",
+      summaryNote: overruled === 0 ? null :
+        `The AI's overall summary is hidden because ${overruled === 1 ? "one of its verdicts" : `${overruled} of its verdicts`} couldn't be confirmed against your draft. Go by the cards below.`,
       priorities: buildPriorities(report.results, priorities),
       draftWords: countWords(draft),
     };

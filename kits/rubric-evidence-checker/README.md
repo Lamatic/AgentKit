@@ -33,8 +33,8 @@ When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same exampl
 - **Feedback, not ghostwriting.** Next steps say *what* to add ("name one concrete action, who does it and when"), never the actual sentences. That keeps it on the right side of academic integrity rules.
 - **Coverage, not a grade.** It tells you how much of the rubric your draft clearly addresses. It doesn't predict marks, because judging quality is the marker's job.
 - **One flow, kept simple.** One structured call keeps it fast and cheap, and the code around it does the checking.
-- **The model doesn't get the last word on priorities.** In testing, "fix these first" sometimes came back as just "C4", "C5". `apps/lib/priorities.ts` turns those into the criterion and its next step, drops anything already covered, and falls back to the biggest gaps by marks.
-- **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed.
+- **The model doesn't get the last word on priorities.** "Fix these first" is built from the checked results in `apps/lib/priorities.ts`. The model's `top_priorities` only set the order, because in testing it sometimes sent just "C4", "C5", and free text can't be tied to a criterion. Only criteria the checker says still need work make the list, and a criterion whose evidence was rejected says "check this one yourself" instead of reusing the advice the model wrote for its wrong verdict.
+- **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed. And if the checker overrules any of the AI's verdicts, the AI's overall summary is hidden, because it was written before the check and could still say the draft is ready.
 
 ## Limitations
 
@@ -59,7 +59,8 @@ When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same exampl
 2. Add an **API Request** trigger with this schema: `{ "brief": "string", "criteria": "string", "draft": "string" }`.
 3. Add a **Generate JSON** (Instructor LLM) node. Paste the system prompt from `prompts/rubric-check_instructor-llmnode-178_system_0.md`, the user prompt from `prompts/rubric-check_instructor-llmnode-178_user_1.md`, and the JSON schema from the `InstructorLLMNode_178` node in `flows/rubric-check.ts`. Pick your model.
 4. Map the **API Response** to `summary`, `results` and `top_priorities` from the Generate JSON node, as in `flows/rubric-check.ts`.
-5. Deploy the flow and copy its Flow ID.
+5. **Check the node IDs.** Studio names nodes itself, so yours may not match mine. The user prompt reads `{{triggerNode_1.output.brief}}`, `{{triggerNode_1.output.criteria}}` and `{{triggerNode_1.output.draft}}`: if your API Request node has a different ID, replace all three `triggerNode_1` with it, otherwise the model gets empty inputs. Do the same in the response mapping if your Generate JSON node isn't `InstructorLLMNode_178`. Run Studio's test with the example input and check that the answer mentions your criteria.
+6. Deploy the flow and copy its Flow ID.
 
 ### 2. Run the app
 

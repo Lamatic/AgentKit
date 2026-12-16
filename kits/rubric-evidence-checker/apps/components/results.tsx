@@ -5,7 +5,7 @@ import { HighlightedDraft } from "./highlighted-draft";
 type Success = Extract<CheckOutcome, { ok: true }>;
 
 export function Results({ outcome, draft }: { outcome: Success; draft: string }) {
-  const { report, summary, priorities } = outcome;
+  const { report, summary, summaryNote, priorities } = outcome;
   const { coverage } = report;
   const totalMarks = coverage.weighted ? report.results.reduce((sum, r) => sum + (r.marks ?? 0), 0) : null;
 
@@ -45,6 +45,7 @@ export function Results({ outcome, draft }: { outcome: Success; draft: string })
         </p>
 
         {summary && <p className="mt-5 text-slate-700">{summary}</p>}
+        {summaryNote && <p className="mt-5 text-sm text-violet-800">{summaryNote}</p>}
         {priorities.length > 0 && (
           <div className="mt-5">
             <h3 className="text-sm font-semibold">Fix these first</h3>

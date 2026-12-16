@@ -100,7 +100,8 @@ export function normalizeWithMap(text: string): { norm: string; map: number[] } 
         }
       } else {
         norm += ch;
-        map.push(i);
+        // ch can be two UTF-16 units (emoji and the like), and the map needs one entry per unit
+        for (let k = 0; k < ch.length; k++) map.push(i);
         lastWasSpace = false;
       }
     }
@@ -125,9 +126,25 @@ function paragraphStarts(draft: string): number[] {
   return starts;
 }
 
+/** The quote the way it gets matched: without the quote marks the model sometimes wraps it in. */
+export function cleanQuote(quote: string): string {
+  return quote.replace(WRAPPERS, "");
+}
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+// A match has to start and end on whole words, so "We decided to use Go" doesn't match inside "Google".
+function wholeWords(hay: string, at: number, needle: string): boolean {
+  const before = hay[at - 1];
+  const after = hay[at + needle.length];
+  if (WORD_CHAR.test(needle[0]) && before !== undefined && WORD_CHAR.test(before)) return false;
+  if (WORD_CHAR.test(needle[needle.length - 1]) && after !== undefined && WORD_CHAR.test(after)) return false;
+  return true;
+}
+
 export function findQuote(draft: string, quote: string): QuoteMatch {
   const none: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
-  const cleaned = quote.replace(WRAPPERS, "");
+  const cleaned = cleanQuote(quote);
   if (!cleaned) return none;
 
   const { norm: normDraft, map } = normalizeWithMap(draft);
@@ -137,7 +154,9 @@ export function findQuote(draft: string, quote: string): QuoteMatch {
 
   for (const needle of candidates) {
     if (!needle) continue;
-    const at = normDraft.indexOf(needle);
+    // keep looking if the first hit cuts a word, a later one might be whole
+    let at = normDraft.indexOf(needle);
+    while (at !== -1 && !wholeWords(normDraft, at, needle)) at = normDraft.indexOf(needle, at + 1);
     if (at === -1) continue;
     const start = map[at];
     const lastOriginal = map[at + needle.length - 1];
@@ -165,6 +184,7 @@ const wordCount = (s: string) => (s.match(/\S+/g) ?? []).length;
 export function checkResults(criteria: Criterion[], raw: unknown, draft: string): CheckReport {
   const issues: string[] = [];
   const byId = new Map<string, RawResult>();
+  const duplicated = new Set<string>();
   const known = new Set(criteria.map((c) => c.id));
 
   for (const item of Array.isArray(raw) ? raw : []) {
@@ -176,7 +196,9 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
       continue;
     }
     if (byId.has(id)) {
-      issues.push(`The model returned ${id} more than once; only the first result was used.`);
+      // two answers for one criterion can disagree, so neither is trusted
+      if (!duplicated.has(id)) issues.push(`The model returned ${id} more than once, so ${id} isn't counted.`);
+      duplicated.add(id);
       continue;
     }
     byId.set(id, r);
@@ -187,6 +209,12 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
     const base = { id: c.id, criterion: c.criterion, marks: c.marks };
     const noMatch: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
 
+    if (duplicated.has(c.id)) {
+      return {
+        ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch,
+        reasoning: "", nextStep: "", note: "The model gave more than one answer for this criterion, so it isn't counted. Run the check again.",
+      };
+    }
     if (!r) {
       return {
         ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch,
@@ -223,7 +251,7 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
         note: "The quote given as evidence isn't in your draft word for word, so this isn't counted. Check this criterion yourself.",
       };
     }
-    if (wordCount(quote) < MIN_QUOTE_WORDS) {
+    if (wordCount(cleanQuote(quote)) < MIN_QUOTE_WORDS) {
       return {
         ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
         note: `The evidence is too short (under ${MIN_QUOTE_WORDS} words) to show this criterion is covered, so it isn't counted.`,

@@ -70,3 +70,30 @@ test("countWords", () => {
   assert.equal(countWords("  one two\nthree  "), 3);
   assert.equal(countWords(""), 0);
 });
+
+test("a count of points at the end of a criterion stays in the criterion", () => {
+  const c = ok(`Discuss at least 3 points
+Gives examples - 10 points
+Covers both sides (5 points)
+Clear structure 10 marks`);
+  assert.deepEqual(
+    c.map((x) => [x.criterion, x.marks]),
+    [
+      ["Discuss at least 3 points", null],
+      ["Gives examples", 10],
+      ["Covers both sides", 5],
+      ["Clear structure", 10],
+    ],
+  );
+});
+
+test("the same criterion with different marks is an error, an exact repeat isn't", () => {
+  const conflict = parseRubric(`Explains the method (10 marks)
+Evaluates the evidence (20 marks)
+Explains the method (30 marks)`);
+  assert.equal(conflict.ok, false);
+  if (!conflict.ok) assert.match(conflict.error, /twice with different marks/);
+  const repeat = ok(`Explains the method (10 marks)
+Explains the method (10 marks)`);
+  assert.equal(repeat.length, 1);
+});

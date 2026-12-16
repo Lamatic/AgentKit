@@ -48,7 +48,9 @@ export function Checker() {
           <button
             type="button"
             onClick={loadSample}
-            className="text-sm font-medium text-indigo-700 hover:text-indigo-900 hover:underline"
+            // loading the example mid-check would let the old result land on top of it
+            disabled={pending}
+            className="text-sm font-medium text-indigo-700 hover:text-indigo-900 hover:underline disabled:cursor-wait disabled:opacity-50"
           >
             Try an example
           </button>

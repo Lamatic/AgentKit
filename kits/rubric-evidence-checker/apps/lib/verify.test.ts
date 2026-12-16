@@ -104,7 +104,9 @@ test("skipped, duplicate, unknown and malformed results are handled", () => {
     ],
     draft,
   );
-  assert.deepEqual(report.results.map((r) => r.status), ["not_assessed", "missing", "not_assessed"]);
+  // C2 came back twice with different answers, so neither one counts
+  assert.deepEqual(report.results.map((r) => r.status), ["not_assessed", "not_assessed", "not_assessed"]);
+  assert.match(report.results[1].note ?? "", /more than one answer/);
   assert.equal(report.issues.length, 2);
   assert.equal(checkResults(criteria, "not an array", draft).results.every((r) => r.status === "not_assessed"), true);
 });
@@ -125,4 +127,36 @@ test("coverage is unweighted when any criterion has no marks", () => {
   assert.equal(report.coverage.weighted, false);
   assert.equal(report.coverage.percent, 50);
   assert.equal(computeCoverage([]).percent, 0);
+});
+
+test("emoji before a quote don't shift the highlight", () => {
+  const text = "😀 " + "word ".repeat(26) + "alpha beta gamma delta";
+  const m = findQuote(text, "alpha beta gamma delta");
+  assert.equal(m.found, true);
+  assert.equal(text.slice(m.start!, m.end!), "alpha beta gamma delta");
+  const { norm, map } = normalizeWithMap("a😀b");
+  assert.equal(map.length, norm.length);
+});
+
+test("a quote that cuts a word in half doesn't count", () => {
+  const text = "In the end we decided to use Google for the shared calendar.";
+  assert.equal(findQuote(text, "we decided to use Go").found, false);
+  assert.equal(findQuote(text, "we decided to use Google").found, true);
+  // a cut-off first hit shouldn't hide a whole one later on
+  const twice = "We tested Golang first. Later we decided to use Go for the backend.";
+  const m = findQuote(twice, "decided to use Go");
+  assert.equal(m.found, true);
+  assert.equal(twice.slice(m.start!, m.end!), "decided to use Go");
+  // punctuation right after the quote is fine
+  assert.equal(findQuote("We met every Friday, which helped.", "We met every Friday").found, true);
+});
+
+test("the minimum length is checked on the quote without its wrapping quote marks", () => {
+  const text = "Our team met every Friday to plan the week ahead and check progress.";
+  const report = checkResults(
+    [{ id: "C1", criterion: "Describes the team routine", marks: null }],
+    [{ criterion_id: "C1", status: "met", evidence_quote: '" every Friday "' }],
+    text,
+  );
+  assert.equal(report.results[0].status, "unverified");
 });
