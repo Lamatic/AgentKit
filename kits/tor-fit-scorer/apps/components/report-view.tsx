@@ -66,9 +66,10 @@ export function ReportView({
       )}
       {report.excluded.length > 0 && (
         <div role="status" className="rounded-lg border border-rule bg-white p-4 text-sm">
-          <p className="font-medium">Not assessed: refers to a protected characteristic</p>
+          <p className="font-medium">Needs your review: may concern a protected characteristic</p>
           <p className="mt-1 text-muted">
-            These items were left out of the score and the verdict. Confirm them yourself against the ToR.
+            These items were not assessed automatically and are left out of the score. While any are listed, the
+            verdict cannot be “Go”. Check each one yourself against the ToR.
           </p>
           <ul className="mt-2 list-disc pl-5">
             {report.excluded.map((e) => (
@@ -138,8 +139,8 @@ export function ReportView({
       )}
       {letterMissing && (
         <div role="status" className="rounded-lg border border-fix/40 bg-fix/5 p-4 text-fix">
-          The report is complete, but the draft Expression of Interest was not returned. Run the scoring again to
-          generate the letter.
+          The report is complete, but the draft Expression of Interest was not returned. You can run the scoring
+          again; this report stays on screen until a new one arrives.
         </div>
       )}
     </div>

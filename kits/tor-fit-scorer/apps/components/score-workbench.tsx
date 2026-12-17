@@ -55,8 +55,8 @@ export function ScoreWorkbench() {
     const submitted: Inputs = { torText, profileText, applicantName };
     const requestId = latestRequest.current + 1;
     latestRequest.current = requestId;
+    // Keep the current report on screen until a replacement succeeds.
     setError(null);
-    setResult(null);
     setStage(0);
     const timer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 9000);
     startTransition(async () => {

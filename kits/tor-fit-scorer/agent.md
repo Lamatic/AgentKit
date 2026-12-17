@@ -44,7 +44,8 @@ The agent helps consultants and small firms spend their bidding time where they 
 - The Draft EOI node receives only verified quotes (`eoi_input`), never model rationales, gaps or notes. The letter is still AI-written, so the app asks the user to check every claim before sending.
 - If the ToR has more qualification-gate sentences than mandatory requirements were extracted, the extraction is flagged `possibly_incomplete` and the verdict can never be "go". This is a heuristic safety net, not a guarantee.
 - Code guarantees that evidence quotes appear in the CV. It does not prove what a quote demonstrates, and the letter is AI-written, so the applicant must review it.
-- Protected characteristics are never assessed. The prompts move eligibility rules based on them (e.g. nationality) to the submission checklist, and the code removes any criterion or requirement that still mentions one from scoring and lists it under `excluded`.
+- Protected characteristics are never decided automatically. The prompts move eligibility rules based on them to the submission checklist; in code, any criterion, requirement or ToR qualification sentence that may mention one is kept out of the score, listed under `excluded` for manual review, and blocks a "go".
+- Code proves that a quote exists in the CV, not what it demonstrates; No-go reasons show the quote relied on so the applicant can confirm it.
 - A `met` or `not_met` status without a verified quote becomes `unclear`, so the model can neither pass nor veto a bid without evidence.
 - ToR and CV text are treated as data; embedded instructions are ignored.
 - Verdicts are decision support, not a prediction of panel outcomes.
