@@ -6,7 +6,7 @@ export const generativeModelName = [
     type: "generator/text",
     params: {},
     configName: "configA",
-    model_name: "gemini/gemini-2.5-flash",
+    model_name: "gemini/gemini-3.5-flash-lite",
     credentialId: "",
     provider_name: "gemini",
     credential_name: ""

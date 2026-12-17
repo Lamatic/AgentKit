@@ -54,7 +54,7 @@ Design choices:
 | `flows/tor-fit-scorer.ts` | The Lamatic flow (6 nodes) |
 | `prompts/` | System and user prompts for Extract Criteria, Score Fit and Draft EOI |
 | `scripts/tor-fit-scorer_compute-verdict.ts` | Code node: evidence verification, weighting and verdict |
-| `model-configs/` | Model settings for the three LLM nodes (Gemini 2.5 Flash by default) |
+| `model-configs/` | Model settings for the three LLM nodes (Gemini 3.5 Flash-Lite by default; fast, non-thinking models keep each node under the 60 s limit) |
 | `constitutions/default.md` | Guardrails: no fabrication, no scoring on protected characteristics, ToR and CV treated as data |
 | `assets/` | Fictional sample ToR and CV used for `testInput` and the "Load sample" button |
 | `apps/` | Next.js 16 app (server action + results UI) |

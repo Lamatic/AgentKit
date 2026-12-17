@@ -38,7 +38,7 @@
  * - None. Returns directly to the caller (the kit's Next.js app).
  *
  * ### External Services
- * - An LLM provider (Gemini by default) for the two `InstructorLLMNode` steps and the `LLMNode` step, configured in the files under `model-configs/`.
+ * - An LLM provider (Gemini 3.5 Flash-Lite by default) for the two `InstructorLLMNode` steps and the `LLMNode` step, configured in the files under `model-configs/`.
  *
  * ### Environment Variables
  * - LLM provider credentials as referenced in the three files under `model-configs/`.
@@ -57,6 +57,7 @@
  * | Empty `criteria` | ToR text has no qualification or evaluation section | Paste the full ToR including the qualifications/evaluation section. |
  * | Many quotes removed in `integrity` | Model paraphrased instead of quoting | Re-run; consider a stronger model in `@model-configs/tor-fit-scorer_score-fit.ts`. |
  * | All criteria capped at 40 | Profile text is very short or not the applicant's CV | Paste the full CV text. |
+ * | `network error` after exactly 60 s | Model too slow (e.g. a reasoning/"thinking" model on a long ToR) and the node timed out | Use a fast model such as a Flash-Lite variant in the three files under `model-configs/`. |
  * | LLM node fails | Missing provider credential | Set the credential in Lamatic Studio for each model config. |
  *
  * ## Notes
@@ -113,21 +114,21 @@ export const inputs = {
       "required": false
     }
   ],
-  "InstructorLLMNode_101": [
+  "InstructorLLMNode_208": [
     {
       "name": "generativeModelName",
       "label": "Generative Model Name",
       "type": "model"
     }
   ],
-  "InstructorLLMNode_202": [
+  "InstructorLLMNode_833": [
     {
       "name": "generativeModelName",
       "label": "Generative Model Name",
       "type": "model"
     }
   ],
-  "LLMNode_404": [
+  "LLMNode_751": [
     {
       "name": "generativeModelName",
       "label": "Generative Model Name",
@@ -179,7 +180,7 @@ export const nodes = [
     }
   },
   {
-    "id": "InstructorLLMNode_101",
+    "id": "InstructorLLMNode_208",
     "type": "dynamicNode",
     "position": {
       "x": 0,
@@ -193,12 +194,12 @@ export const nodes = [
         "schema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"assignment_title\": {\n      \"type\": \"string\"\n    },\n    \"contracting_entity\": {\n      \"type\": \"string\"\n    },\n    \"funding_source\": {\n      \"type\": \"string\"\n    },\n    \"selection_method\": {\n      \"type\": \"string\"\n    },\n    \"submission_deadline\": {\n      \"type\": \"string\"\n    },\n    \"mandatory_requirements\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\"\n          },\n          \"requirement\": {\n            \"type\": \"string\"\n          },\n          \"source_quote\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"requirement\",\n          \"source_quote\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"evaluation_criteria\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\"\n          },\n          \"criterion\": {\n            \"type\": \"string\"\n          },\n          \"weight\": {\n            \"type\": \"number\"\n          },\n          \"weight_stated\": {\n            \"type\": \"boolean\"\n          },\n          \"what_evaluators_look_for\": {\n            \"type\": \"string\"\n          },\n          \"source_quote\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"criterion\",\n          \"weight\",\n          \"weight_stated\",\n          \"what_evaluators_look_for\",\n          \"source_quote\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"submission_checklist\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  },\n  \"required\": [\n    \"assignment_title\",\n    \"contracting_entity\",\n    \"funding_source\",\n    \"selection_method\",\n    \"submission_deadline\",\n    \"mandatory_requirements\",\n    \"evaluation_criteria\",\n    \"submission_checklist\"\n  ],\n  \"additionalProperties\": false\n}",
         "prompts": [
           {
-            "id": "InstructorLLMNode_101-system",
+            "id": "InstructorLLMNode_208-system",
             "role": "system",
             "content": "@prompts/tor-fit-scorer_extract-criteria_system.md"
           },
           {
-            "id": "InstructorLLMNode_101-user",
+            "id": "InstructorLLMNode_208-user",
             "role": "user",
             "content": "@prompts/tor-fit-scorer_extract-criteria_user.md"
           }
@@ -211,7 +212,7 @@ export const nodes = [
     }
   },
   {
-    "id": "InstructorLLMNode_202",
+    "id": "InstructorLLMNode_833",
     "type": "dynamicNode",
     "position": {
       "x": 0,
@@ -225,12 +226,12 @@ export const nodes = [
         "schema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"criteria_scores\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"criterion_id\": {\n            \"type\": \"string\"\n          },\n          \"score\": {\n            \"type\": \"number\"\n          },\n          \"rationale\": {\n            \"type\": \"string\"\n          },\n          \"evidence\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"gaps\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            }\n          }\n        },\n        \"required\": [\n          \"criterion_id\",\n          \"score\",\n          \"rationale\",\n          \"evidence\",\n          \"gaps\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"mandatory_checks\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"requirement_id\": {\n            \"type\": \"string\"\n          },\n          \"status\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"met\",\n              \"not_met\",\n              \"unclear\"\n            ]\n          },\n          \"evidence\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"note\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"requirement_id\",\n          \"status\",\n          \"evidence\",\n          \"note\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"suggested_improvements\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  },\n  \"required\": [\n    \"criteria_scores\",\n    \"mandatory_checks\",\n    \"suggested_improvements\"\n  ],\n  \"additionalProperties\": false\n}",
         "prompts": [
           {
-            "id": "InstructorLLMNode_202-system",
+            "id": "InstructorLLMNode_833-system",
             "role": "system",
             "content": "@prompts/tor-fit-scorer_score-fit_system.md"
           },
           {
-            "id": "InstructorLLMNode_202-user",
+            "id": "InstructorLLMNode_833-user",
             "role": "user",
             "content": "@prompts/tor-fit-scorer_score-fit_user.md"
           }
@@ -243,7 +244,7 @@ export const nodes = [
     }
   },
   {
-    "id": "codeNode_303",
+    "id": "codeNode_108",
     "type": "dynamicNode",
     "position": {
       "x": 0,
@@ -258,7 +259,7 @@ export const nodes = [
     }
   },
   {
-    "id": "LLMNode_404",
+    "id": "LLMNode_751",
     "type": "dynamicNode",
     "position": {
       "x": 0,
@@ -271,12 +272,12 @@ export const nodes = [
         "tools": [],
         "prompts": [
           {
-            "id": "LLMNode_404-system",
+            "id": "LLMNode_751-system",
             "role": "system",
             "content": "@prompts/tor-fit-scorer_draft-eoi_system.md"
           },
           {
-            "id": "LLMNode_404-user",
+            "id": "LLMNode_751-user",
             "role": "user",
             "content": "@prompts/tor-fit-scorer_draft-eoi_user.md"
           }
@@ -305,7 +306,7 @@ export const nodes = [
         "retries": "0",
         "retry_delay": "0",
         "webhookUrl": "",
-        "outputMapping": "{\n  \"report\": \"{{codeNode_303.output}}\",\n  \"cover_letter\": \"{{LLMNode_404.output.generatedResponse}}\"\n}"
+        "outputMapping": "{\n  \"report\": \"{{codeNode_108.output}}\",\n  \"cover_letter\": \"{{LLMNode_751.output.generatedResponse}}\"\n}"
       }
     }
   }
@@ -313,40 +314,40 @@ export const nodes = [
 
 export const edges = [
   {
-    "id": "triggerNode_1-InstructorLLMNode_101",
+    "id": "triggerNode_1-InstructorLLMNode_208",
     "source": "triggerNode_1",
-    "target": "InstructorLLMNode_101",
+    "target": "InstructorLLMNode_208",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"
   },
   {
-    "id": "InstructorLLMNode_101-InstructorLLMNode_202",
-    "source": "InstructorLLMNode_101",
-    "target": "InstructorLLMNode_202",
+    "id": "InstructorLLMNode_208-InstructorLLMNode_833",
+    "source": "InstructorLLMNode_208",
+    "target": "InstructorLLMNode_833",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"
   },
   {
-    "id": "InstructorLLMNode_202-codeNode_303",
-    "source": "InstructorLLMNode_202",
-    "target": "codeNode_303",
+    "id": "InstructorLLMNode_833-codeNode_108",
+    "source": "InstructorLLMNode_833",
+    "target": "codeNode_108",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"
   },
   {
-    "id": "codeNode_303-LLMNode_404",
-    "source": "codeNode_303",
-    "target": "LLMNode_404",
+    "id": "codeNode_108-LLMNode_751",
+    "source": "codeNode_108",
+    "target": "LLMNode_751",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"
   },
   {
-    "id": "LLMNode_404-responseNode_triggerNode_1",
-    "source": "LLMNode_404",
+    "id": "LLMNode_751-responseNode_triggerNode_1",
+    "source": "LLMNode_751",
     "target": "responseNode_triggerNode_1",
     "sourceHandle": "bottom",
     "targetHandle": "top",
