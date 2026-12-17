@@ -37,6 +37,7 @@ export const reportSchema = z.object({
   verdict_reason: z.string(),
   weighted_score: z.number(),
   weights_stated_in_tor: z.boolean(),
+  mandatory_extraction: z.enum(["complete", "none_found", "possibly_incomplete"]).default("complete"),
   criteria: z.array(criterionSchema),
   mandatory: z.array(mandatorySchema),
   submission_checklist: z.array(z.string()).default([]),
@@ -53,7 +54,7 @@ export type Criterion = z.infer<typeof criterionSchema>;
 export type MandatoryCheck = z.infer<typeof mandatorySchema>;
 
 export type ScoreResult =
-  | { success: true; report: Report; coverLetter: string }
+  | { success: true; report: Report; coverLetter: string; letterMissing: boolean }
   | { success: false; error: string };
 
 export const MAX_INPUT_CHARS = 60_000;

@@ -27,8 +27,8 @@
  * ## Outputs
  * | Field | Type | Description |
  * |---|---|---|
- * | `report` | `object` | `assignment`, `verdict` (`go` / `go-with-fixes` / `no-go`), `verdict_reason`, `weighted_score` (0–100), `criteria[]` (weight, score, verified evidence, gaps, flags), `mandatory[]` (status, verified evidence), `submission_checklist[]`, `suggested_improvements[]`, `integrity` (quotes checked / verified / removed). |
- * | `cover_letter` | `string` | Markdown Expression of Interest built only from verified evidence. |
+ * | `report` | `object` | `assignment`, `verdict` (`go` / `go-with-fixes` / `no-go`), `verdict_reason`, `weighted_score` (0–100), `criteria[]` (weight, score, verified evidence, gaps, flags), `mandatory[]` (status, verified evidence), `submission_checklist[]`, `suggested_improvements[]`, `integrity` (quotes checked / verified / removed), `mandatory_extraction` (`complete` / `none_found` / `possibly_incomplete`), `eoi_input`. |
+ * | `cover_letter` | `string` | Markdown Expression of Interest drafted only from verified quotes; AI-written, so it must be reviewed before sending. |
  *
  * ## Dependencies
  * ### Upstream Flows
@@ -47,8 +47,8 @@
  * 1. `API Request` (`graphqlNode`) — receives `tor_text`, `profile_text`, `applicant_name`.
  * 2. `Extract Criteria` (`InstructorLLMNode`) — reads only the ToR and returns a schema-validated evaluation frame: assignment metadata, mandatory requirements (`M1…`), weighted evaluation criteria (`C1…`, with `weight_stated`), and the submission checklist. Prompts: `@prompts/tor-fit-scorer_extract-criteria_system.md`, `@prompts/tor-fit-scorer_extract-criteria_user.md`.
  * 3. `Score Fit` (`InstructorLLMNode`) — scores the profile 0–100 per criterion on a fixed rubric with verbatim evidence quotes and gaps, and marks each mandatory requirement `met` / `not_met` / `unclear`. Prompts: `@prompts/tor-fit-scorer_score-fit_system.md`, `@prompts/tor-fit-scorer_score-fit_user.md`.
- * 4. `Compute Verdict` (`codeNode`) — `@scripts/tor-fit-scorer_compute-verdict.ts`. Drops any quote not found in the profile, caps unevidenced scores at 40, downgrades unevidenced `met` to `unclear`, normalises weights to 100, computes the weighted score and applies the fixed verdict rule (any `not_met` → no-go; ≥70 with all mandatory met → go; ≥55 → go-with-fixes; else no-go).
- * 5. `Draft EOI` (`LLMNode`) — writes the Expression of Interest from the verified output only, ordered by criterion weight. Prompts: `@prompts/tor-fit-scorer_draft-eoi_system.md`, `@prompts/tor-fit-scorer_draft-eoi_user.md`.
+ * 4. `Compute Verdict` (`codeNode`) — `@scripts/tor-fit-scorer_compute-verdict.ts`. Drops any quote not found in the profile (short quotes such as "TOGAF" must match a whole word), withholds the model's rationale or note when its quote is rejected, caps unevidenced scores at 40, downgrades unevidenced `met` to `unclear`, flags a `possibly_incomplete` extraction when the ToR uses mandatory language but no requirement was extracted, computes the weighted score at full precision and applies the fixed verdict rule (any `not_met` → no-go; ≥70 with all mandatory met and a complete extraction → go; ≥55 → go-with-fixes; else no-go). It also builds `eoi_input`: verified quotes only.
+ * 5. `Draft EOI` (`LLMNode`) — writes the Expression of Interest from `eoi_input` only (criterion names, weights and verified quotes; no model rationales, gaps or notes), ordered by criterion weight. Prompts: `@prompts/tor-fit-scorer_draft-eoi_system.md`, `@prompts/tor-fit-scorer_draft-eoi_user.md`.
  * 6. `API Response` (`graphqlResponseNode`) — returns `{ report, cover_letter }` in realtime mode.
  *
  * ## Error Scenarios
@@ -61,6 +61,7 @@
  * | LLM node fails | Missing provider credential | Set the credential in Lamatic Studio for each model config. |
  *
  * ## Notes
+ * - Protected characteristics (nationality, age, gender, religion, ethnicity, marital status, disability) are never assessed. A ToR eligibility rule based on one of them is moved to the submission checklist for the applicant to confirm.
  * - Weights are normalised to 100 even if the ToR uses a different total.
  * - The verdict thresholds (70 / 55) and the unverified-score cap (40) are constants at the top of the code node and can be tuned.
  */

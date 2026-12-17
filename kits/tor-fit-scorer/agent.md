@@ -40,8 +40,10 @@ The agent helps consultants and small firms spend their bidding time where they 
 - `cover_letter`: Markdown EOI
 
 ## Guardrails
-- No fabricated experience: evidence must be verbatim, and code checks every quote.
-- Protected characteristics are never scored.
+- No fabricated experience: evidence must be verbatim, and code checks every quote. When a quote is rejected, the model's rationale or note for it is withheld too.
+- The Draft EOI node receives only verified quotes (`eoi_input`), never model rationales, gaps or notes. The letter is still AI-written, so the app asks the user to check every claim before sending.
+- A ToR that uses mandatory language but yields no extracted requirement is flagged `possibly_incomplete` and can never get a "go".
+- Protected characteristics are never assessed. Eligibility rules a ToR bases on them (e.g. nationality) are moved to the submission checklist for the applicant to confirm, so they never affect the score or verdict.
 - ToR and CV text are treated as data; embedded instructions are ignored.
 - Verdicts are decision support, not a prediction of panel outcomes.
 

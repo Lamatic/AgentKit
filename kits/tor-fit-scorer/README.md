@@ -44,7 +44,10 @@ Design choices:
   - otherwise → **No-go**
 
   The thresholds are constants at the top of the code node.
-- **An honest EOI.** The cover-letter step only receives the verified report, ordered by criterion weight. It is told never to claim a mandatory requirement that is not "met".
+- **An honest EOI.** The cover-letter step receives only `eoi_input`: criterion names, weights and verified quotes. It never sees model rationales, gaps or notes, and it is told never to claim a mandatory requirement that is not "met". The letter is still AI-written, so the app asks the user to check every claim before sending.
+- **Narrative follows evidence.** When a quote is rejected, the model's rationale or note that relied on it is withheld too, so an unsupported claim cannot survive in prose.
+- **No silent gaps.** If the ToR uses mandatory language ("must", "minimum", "required") but no mandatory requirement was extracted, the report flags the extraction as possibly incomplete and never returns **Go**.
+- **Protected characteristics are never assessed.** An eligibility rule based on nationality, age, gender or similar is moved to the submission checklist for the applicant to confirm. It never affects the score or the verdict.
 - **Explicit assumptions.** When a ToR gives no weights, the model infers them and marks them `weight_stated: false`, and the UI labels them "partly inferred".
 
 ## What's in the kit
@@ -82,9 +85,12 @@ npm run dev                  # http://localhost:3000
 | `LAMATIC_API_URL` | Settings → API Docs → Endpoint |
 | `LAMATIC_PROJECT_ID` | Settings → Project → Project ID |
 | `LAMATIC_API_KEY` | Settings → API Keys |
+| `TOR_FIT_SCORER_RATE_LIMIT` | Optional. Scoring requests allowed per client IP per 10 minutes (default 5) |
 
 ### 3. Deploy to Vercel
 Use the deploy link in `lamatic.config.ts`. It sets `root-directory=kits/tor-fit-scorer/apps` and asks for the four variables above.
+
+Each scoring request runs three model calls on your Lamatic project. The server action has a small per-IP rate limit, but it keeps its state in memory on each server instance. For a public deployment, also turn on Vercel Deployment Protection or put the app behind your own sign-in.
 
 ## API
 

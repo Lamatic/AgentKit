@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { scoreTorFit } from "@/actions/orchestrate";
 import { SAMPLE_APPLICANT_NAME, SAMPLE_PROFILE, SAMPLE_TOR } from "@/lib/samples";
 import { MAX_INPUT_CHARS, type Report } from "@/lib/schema";
@@ -13,14 +13,33 @@ const STAGES = [
   "Drafting the Expression of Interest…",
 ];
 
+type Inputs = { torText: string; profileText: string; applicantName: string };
+
+type ScoredResult = {
+  report: Report;
+  coverLetter: string;
+  letterMissing: boolean;
+  /** The exact inputs this report was produced from. */
+  inputs: Inputs;
+};
+
+function sameInputs(a: Inputs, b: Inputs): boolean {
+  return a.torText === b.torText && a.profileText === b.profileText && a.applicantName === b.applicantName;
+}
+
 export function ScoreWorkbench() {
   const [torText, setTorText] = useState("");
   const [profileText, setProfileText] = useState("");
   const [applicantName, setApplicantName] = useState("");
-  const [result, setResult] = useState<{ report: Report; coverLetter: string } | null>(null);
+  const [result, setResult] = useState<ScoredResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState(0);
   const [isPending, startTransition] = useTransition();
+  // Only the latest submission may write a result; earlier in-flight completions are dropped.
+  const latestRequest = useRef(0);
+
+  const currentInputs: Inputs = { torText, profileText, applicantName };
+  const isStale = result !== null && !sameInputs(result.inputs, currentInputs);
 
   const canSubmit = torText.trim().length > 0 && profileText.trim().length > 0 && !isPending;
 
@@ -33,20 +52,31 @@ export function ScoreWorkbench() {
   }
 
   function submit() {
+    const submitted: Inputs = { torText, profileText, applicantName };
+    const requestId = latestRequest.current + 1;
+    latestRequest.current = requestId;
     setError(null);
     setResult(null);
     setStage(0);
     const timer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 9000);
     startTransition(async () => {
       try {
-        const res = await scoreTorFit({ torText, profileText, applicantName });
+        const res = await scoreTorFit(submitted);
+        if (requestId !== latestRequest.current) return;
         if (res.success) {
-          setResult({ report: res.report, coverLetter: res.coverLetter });
+          setResult({
+            report: res.report,
+            coverLetter: res.coverLetter,
+            letterMissing: res.letterMissing,
+            inputs: submitted,
+          });
         } else {
           setError(res.error);
         }
       } catch {
-        setError("Something went wrong while contacting the server. Please try again.");
+        if (requestId === latestRequest.current) {
+          setError("Something went wrong while contacting the server. Please try again.");
+        }
       } finally {
         clearInterval(timer);
       }
@@ -124,7 +154,18 @@ export function ScoreWorkbench() {
         </div>
       )}
 
-      {result && <ReportView report={result.report} coverLetter={result.coverLetter} />}
+      {result && isStale && (
+        <div role="status" className="rounded-lg border border-fix/40 bg-fix/5 p-4 text-fix">
+          You have edited the ToR, CV or name since this report was produced, so it no longer matches what is on
+          screen. Click <strong>Score my fit</strong> again to update it.
+        </div>
+      )}
+
+      {result && (
+        <div className={isStale ? "pointer-events-none opacity-40" : undefined} aria-hidden={isStale || undefined}>
+          <ReportView report={result.report} coverLetter={result.coverLetter} letterMissing={result.letterMissing} />
+        </div>
+      )}
     </div>
   );
 }

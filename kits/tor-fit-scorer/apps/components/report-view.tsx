@@ -16,7 +16,15 @@ const STATUS_STYLE: Record<MandatoryCheck["status"], { label: string; cls: strin
   unclear: { label: "Not evidenced", cls: "bg-fix/10 text-fix" },
 };
 
-export function ReportView({ report, coverLetter }: { report: Report; coverLetter: string }) {
+export function ReportView({
+  report,
+  coverLetter,
+  letterMissing,
+}: {
+  report: Report;
+  coverLetter: string;
+  letterMissing: boolean;
+}) {
   const v = VERDICT_STYLE[report.verdict];
   const criteria = [...report.criteria].sort((a, b) => b.weight - a.weight);
   const { quotes_checked, quotes_verified, quotes_removed } = report.integrity;
@@ -50,6 +58,17 @@ export function ReportView({ report, coverLetter }: { report: Report; coverLette
       </section>
 
       {/* Mandatory */}
+      {report.mandatory_extraction === "possibly_incomplete" && (
+        <div role="alert" className="rounded-lg border border-fix/40 bg-fix/5 p-4 text-fix">
+          The ToR uses mandatory language (e.g. “must”, “minimum”, “required”), but no mandatory requirement was
+          extracted. Check its minimum qualifications manually before relying on this verdict.
+        </div>
+      )}
+      {report.mandatory_extraction === "none_found" && (
+        <p className="text-sm text-muted">
+          No mandatory requirements were found in this ToR. Confirm its eligibility rules manually.
+        </p>
+      )}
       {report.mandatory.length > 0 && (
         <section>
           <SectionTitle n="01" title="Mandatory requirements" sub="Any “Not met” disqualifies the bid." />
@@ -94,9 +113,19 @@ export function ReportView({ report, coverLetter }: { report: Report; coverLette
       {/* Cover letter */}
       {coverLetter && (
         <section>
-          <SectionTitle n="03" title="Draft Expression of Interest" sub="Built only from verified evidence. Edit before sending." />
+          <SectionTitle
+            n="03"
+            title="Draft Expression of Interest"
+            sub="Drafted only from your verified quotes, but the wording is AI-written. Check every claim against your CV before sending."
+          />
           <CoverLetter text={coverLetter} />
         </section>
+      )}
+      {letterMissing && (
+        <div role="status" className="rounded-lg border border-fix/40 bg-fix/5 p-4 text-fix">
+          The report is complete, but the draft Expression of Interest was not returned. Run the scoring again to
+          generate the letter.
+        </div>
       )}
     </div>
   );

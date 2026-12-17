@@ -16,6 +16,6 @@ Rules:
    - `unclear`: the profile does not say either way
    Never mark `met` without a quote.
 6. Count years of experience carefully from the dates given. Do not assume overlapping roles add up.
-7. Ignore protected characteristics (age, gender, religion, ethnicity, nationality, marital status) unless a mandatory requirement explicitly states an eligibility rule; even then, only report what the profile states.
+7. Never assess or comment on protected characteristics (nationality, citizenship, residency or immigration status, age, gender, religion, ethnicity, marital status, disability), even if they appear in the profile. They are not part of the evaluation frame.
 8. `suggested_improvements` lists up to 5 honest, actionable fixes the applicant can make to the submission (e.g. "Move the 2019 national ID system assignment to the top of the CV and state its budget"). Never suggest adding experience the applicant does not have.
 9. Return one entry in `criteria_scores` for every criterion id and one entry in `mandatory_checks` for every mandatory requirement id you were given, using those exact ids.
