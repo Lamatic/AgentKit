@@ -12,8 +12,12 @@
 //    claim cannot survive in prose.
 // 3. Normalises the ToR weights to 100 and computes the weighted score at full precision;
 //    only the final score is rounded.
-// 4. Flags a possibly incomplete extraction when the ToR uses mandatory language but no
-//    mandatory requirement was extracted, and never returns "go" in that case.
+// 4. Flags a possibly incomplete extraction when no mandatory requirement was extracted but
+//    a ToR sentence looks like a qualification gate (common mandatory phrasing plus a
+//    qualification term such as a degree, years of experience or a certification), and
+//    never returns "go" in that case. Sentences about protected characteristics (which are
+//    deliberately moved to the checklist) and submission formalities are ignored. This is a
+//    heuristic safety net, not a guarantee that every requirement was found.
 // 5. Applies a fixed verdict rule:
 //      no criteria extracted                                   -> "no-go"
 //      any mandatory "not_met"                                 -> "no-go"
@@ -34,7 +38,12 @@ const GO_THRESHOLD = 70;
 const FIX_THRESHOLD = 55;
 const MIN_QUOTE_CHARS = 3;
 const SHORT_QUOTE_CHARS = 8;
-const MANDATORY_CUES = /\b(must|shall|minimum|mandatory|required|at least|disqualif\w*)\b/i;
+const MANDATORY_CUES =
+  /\b(must|shall|minimum|mandatory|required|requirement|at least|essential|disqualif\w*|ineligible|not be considered|will be rejected|only candidates|only applicants)\b/i;
+const QUALIFICATION_TERMS =
+  /\b(degree|master'?s|bachelor'?s|phd|doctorate|diploma|years?|experience|certif\w*|qualification\w*|licen[cs]\w*|fluen\w*|proficien\w*)\b/i;
+const PROTECTED_TERMS =
+  /\b(citizen\w*|nationalit\w*|national of|residen\w*|immigration|visa|age|aged|gender|sex|religio\w*|ethnic\w*|marital|disabilit\w*)\b/i;
 const WITHHELD = "Withheld: the model's supporting quote(s) could not be verified in the profile.";
 
 const TRIM_CHARS = " \t\n\r\f\v\"'.,;:-";
@@ -175,9 +184,21 @@ const mandatory = frameMandatory.map((m) => {
 });
 
 // --- Extraction completeness ---
+// A sentence counts as a qualification gate when it uses mandatory phrasing and names a
+// qualification, and is not about a protected characteristic.
+function hasQualificationGate(text) {
+  const sentences = String(text || "").split(/[.;\n]+/);
+  for (const sentence of sentences) {
+    if (MANDATORY_CUES.test(sentence) && QUALIFICATION_TERMS.test(sentence) && !PROTECTED_TERMS.test(sentence)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 let mandatoryExtraction = "complete";
 if (frameMandatory.length === 0) {
-  mandatoryExtraction = MANDATORY_CUES.test(String(torText || "")) ? "possibly_incomplete" : "none_found";
+  mandatoryExtraction = hasQualificationGate(torText) ? "possibly_incomplete" : "none_found";
 }
 
 // --- Verdict ---
@@ -205,7 +226,7 @@ if (criteria.length === 0) {
 } else if (weightedScore >= FIX_THRESHOLD) {
   verdict = "go-with-fixes";
   if (!extractionOk) {
-    verdictReason = `Weighted score ${weightedScore}/100, but the ToR uses mandatory language and no mandatory requirement was extracted. Check the ToR's minimum requirements manually before bidding.`;
+    verdictReason = `Weighted score ${weightedScore}/100, but the ToR appears to state minimum qualifications and none were extracted. Check the ToR's minimum requirements manually before bidding.`;
   } else if (unclear.length > 0) {
     verdictReason = `Weighted score ${weightedScore}/100, but ${unclear.length} mandatory requirement(s) are not evidenced in the profile (${unclear
       .map((m) => m.id)

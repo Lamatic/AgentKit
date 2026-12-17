@@ -1,6 +1,8 @@
 # ToR Fit Scorer
 
-> Should I bid on this consultancy? Paste the Terms of Reference and your CV. The kit scores you the way an evaluation panel would, using the ToR's **own weighted criteria**. It checks every piece of evidence against your CV text, gives a **Go / Go-with-fixes / No-go** verdict, and drafts an Expression of Interest built only from evidence you actually have.
+> Should I bid on this consultancy? Paste the Terms of Reference and your CV. The kit scores you the way an evaluation panel would, using the ToR's **own weighted criteria**. It matches every evidence quote against your CV text, gives a **Go / Go-with-fixes / No-go** verdict, and drafts an Expression of Interest from the quotes that matched.
+>
+> **What is guaranteed, and what is not:** code guarantees that every quote shown as evidence appears in your CV. It does not prove that a quote fully supports the criterion, and the letter is AI-written. Review the scores and check every claim in the letter before you send it.
 
 ## The problem
 
@@ -46,7 +48,7 @@ Design choices:
   The thresholds are constants at the top of the code node.
 - **An honest EOI.** The cover-letter step receives only `eoi_input`: criterion names, weights and verified quotes. It never sees model rationales, gaps or notes, and it is told never to claim a mandatory requirement that is not "met". The letter is still AI-written, so the app asks the user to check every claim before sending.
 - **Narrative follows evidence.** When a quote is rejected, the model's rationale or note that relied on it is withheld too, so an unsupported claim cannot survive in prose.
-- **No silent gaps.** If the ToR uses mandatory language ("must", "minimum", "required") but no mandatory requirement was extracted, the report flags the extraction as possibly incomplete and never returns **Go**.
+- **A safety net for missed requirements.** If no mandatory requirement was extracted but a ToR sentence looks like a qualification gate (mandatory phrasing such as "must", "minimum" or "will not be considered", plus a degree, years of experience, certification or similar), the report flags the extraction as possibly incomplete and never returns **Go**. This is a heuristic, so it can miss unusual phrasing.
 - **Protected characteristics are never assessed.** An eligibility rule based on nationality, age, gender or similar is moved to the submission checklist for the applicant to confirm. It never affects the score or the verdict.
 - **Explicit assumptions.** When a ToR gives no weights, the model infers them and marks them `weight_stated: false`, and the UI labels them "partly inferred".
 
@@ -115,6 +117,7 @@ Each scoring request runs three model calls on your Lamatic project. The server 
 ## Tradeoffs and limits
 
 - **Text in, text out.** PDFs must be converted to text first. File parsing was left out to keep the kit focused.
+- **The letter preview is plain text.** Model-generated Markdown is rendered without images, links or raw HTML, so viewing a draft never contacts an outside address.
 - **Exact-match verification** can reject a genuine quote that the model reformatted, e.g. by joining lines from a bullet list. In that case the score is capped. This is deliberate: a false "not evidenced" is cheaper than a fabricated claim. The flag tells the user why.
 - **Shortlisting stage only.** The kit covers EOIs and individual-consultant selection, not full technical or financial proposals.
 - **Decision support, not a guarantee.** Panels apply their own judgement and the agency's procurement regulations.

@@ -60,8 +60,8 @@ export function ReportView({
       {/* Mandatory */}
       {report.mandatory_extraction === "possibly_incomplete" && (
         <div role="alert" className="rounded-lg border border-fix/40 bg-fix/5 p-4 text-fix">
-          The ToR uses mandatory language (e.g. “must”, “minimum”, “required”), but no mandatory requirement was
-          extracted. Check its minimum qualifications manually before relying on this verdict.
+          The ToR appears to state minimum qualifications (e.g. a degree or years of experience), but no mandatory
+          requirement was extracted. Check its minimum qualifications manually before relying on this verdict.
         </div>
       )}
       {report.mandatory_extraction === "none_found" && (
@@ -203,7 +203,14 @@ function CoverLetter({ text }: { text: string }) {
         </button>
       </div>
       <div className="prose-letter max-w-3xl p-6 md:p-8">
-        <ReactMarkdown>{text}</ReactMarkdown>
+        {/* Model output is untrusted: never fetch images or render live links from it. */}
+        <ReactMarkdown
+          skipHtml
+          disallowedElements={["img", "a"]}
+          unwrapDisallowed
+        >
+          {text}
+        </ReactMarkdown>
       </div>
     </div>
   );

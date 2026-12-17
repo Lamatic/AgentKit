@@ -10,9 +10,10 @@ export default function Page() {
         <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted">Lamatic AgentKit · Procurement</p>
         <h1 className="mt-3 font-serif text-4xl font-semibold tracking-tight md:text-5xl">ToR Fit Scorer</h1>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-          Score a CV against the Terms of Reference the way an evaluation panel would — using the ToR&apos;s own
-          weighted criteria. Every claim is checked against your CV text, so the verdict and the draft Expression of
-          Interest only rest on evidence you actually have.
+          Score a CV against the Terms of Reference the way an evaluation panel would, using the ToR&apos;s own
+          weighted criteria. Every evidence quote is matched against your CV text, and unmatched quotes are dropped
+          before the verdict is computed. The draft Expression of Interest is written from those matched quotes, but
+          it is AI-written: you are responsible for checking every claim before you send it.
         </p>
       </header>
       <ScoreWorkbench />

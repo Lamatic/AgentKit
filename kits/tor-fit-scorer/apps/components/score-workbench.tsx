@@ -162,7 +162,7 @@ export function ScoreWorkbench() {
       )}
 
       {result && (
-        <div className={isStale ? "pointer-events-none opacity-40" : undefined} aria-hidden={isStale || undefined}>
+        <div className={isStale ? "opacity-40" : undefined} inert={isStale}>
           <ReportView report={result.report} coverLetter={result.coverLetter} letterMissing={result.letterMissing} />
         </div>
       )}
