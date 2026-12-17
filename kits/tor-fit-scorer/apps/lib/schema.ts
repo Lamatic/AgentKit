@@ -38,6 +38,9 @@ export const reportSchema = z.object({
   weighted_score: z.number(),
   weights_stated_in_tor: z.boolean(),
   mandatory_extraction: z.enum(["complete", "none_found", "possibly_incomplete"]).default("complete"),
+  excluded: z
+    .array(z.object({ id: z.string(), kind: z.enum(["criterion", "mandatory"]), text: z.string() }))
+    .default([]),
   criteria: z.array(criterionSchema),
   mandatory: z.array(mandatorySchema),
   submission_checklist: z.array(z.string()).default([]),

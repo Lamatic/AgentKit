@@ -12,19 +12,24 @@
 //    claim cannot survive in prose.
 // 3. Normalises the ToR weights to 100 and computes the weighted score at full precision;
 //    only the final score is rounded.
-// 4. Flags a possibly incomplete extraction when no mandatory requirement was extracted but
-//    a ToR sentence looks like a qualification gate (common mandatory phrasing plus a
-//    qualification term such as a degree, years of experience or a certification), and
-//    never returns "go" in that case. Sentences about protected characteristics (which are
-//    deliberately moved to the checklist) and submission formalities are ignored. This is a
-//    heuristic safety net, not a guarantee that every requirement was found.
-// 5. Applies a fixed verdict rule:
+// 4. Policy check: any criterion or mandatory requirement that refers to a protected
+//    characteristic is removed from scoring, weights and the verdict, and listed under
+//    `excluded` for the applicant to confirm themselves.
+// 5. A "not_met" mandatory status needs a verified quote too; otherwise it becomes
+//    "unclear", so the scoring model cannot veto a bid without evidence.
+// 6. Flags a possibly incomplete extraction when the ToR has more qualification-gate
+//    sentences (common mandatory phrasing plus a qualification term such as a degree,
+//    years of experience or a certification) than mandatory requirements were extracted,
+//    and never returns "go" in that case. Sentences about protected characteristics and
+//    submission formalities are ignored. This is a heuristic safety net, not a guarantee
+//    that every requirement was found.
+// 7. Applies a fixed verdict rule:
 //      no criteria extracted                                   -> "no-go"
 //      any mandatory "not_met"                                 -> "no-go"
 //      score >= 70, every mandatory "met", extraction complete -> "go"
 //      score >= 55                                             -> "go-with-fixes"
 //      otherwise                                               -> "no-go"
-// 6. Builds `eoi_input`, the only data passed to the Draft EOI node: criterion names,
+// 8. Builds `eoi_input`, the only data passed to the Draft EOI node: criterion names,
 //    weights and verified quotes, plus requirement names and statuses. No model
 //    rationale, gaps or notes.
 
@@ -114,8 +119,28 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
-const frameCriteria = Array.isArray(frame && frame.evaluation_criteria) ? frame.evaluation_criteria : [];
-const frameMandatory = Array.isArray(frame && frame.mandatory_requirements) ? frame.mandatory_requirements : [];
+// --- Policy check: protected characteristics never enter scoring or the verdict ---
+function mentionsProtected(...texts) {
+  return texts.some((t) => PROTECTED_TERMS.test(String(t || "")));
+}
+
+const excluded = [];
+const rawCriteria = Array.isArray(frame && frame.evaluation_criteria) ? frame.evaluation_criteria : [];
+const rawMandatory = Array.isArray(frame && frame.mandatory_requirements) ? frame.mandatory_requirements : [];
+const frameCriteria = rawCriteria.filter((c) => {
+  if (mentionsProtected(c.criterion, c.what_evaluators_look_for)) {
+    excluded.push({ id: String(c.id), kind: "criterion", text: String(c.criterion || "") });
+    return false;
+  }
+  return true;
+});
+const frameMandatory = rawMandatory.filter((m) => {
+  if (mentionsProtected(m.requirement)) {
+    excluded.push({ id: String(m.id), kind: "mandatory", text: String(m.requirement || "") });
+    return false;
+  }
+  return true;
+});
 const scoreById = {};
 for (const s of Array.isArray(scoring && scoring.criteria_scores) ? scoring.criteria_scores : []) {
   scoreById[String(s.criterion_id)] = s;
@@ -166,10 +191,12 @@ const mandatory = frameMandatory.map((m) => {
   let status = ["met", "not_met", "unclear"].includes(c.status) ? c.status : "unclear";
   const flags = [];
   let downgraded = false;
-  if (status === "met" && verified.length === 0) {
+  if ((status === "met" || status === "not_met") && verified.length === 0) {
+    flags.push(
+      `Downgraded from ${status === "met" ? "met" : "not met"}: no evidence quote could be verified in the profile.`
+    );
     status = "unclear";
     downgraded = true;
-    flags.push("Downgraded from met: no evidence quote could be verified in the profile.");
   }
   if (!c.requirement_id) flags.push("Not checked by the model; treated as not evidenced.");
   if (rejected.length) flags.push(`${rejected.length} quote(s) not found in the profile and removed.`);
@@ -186,19 +213,22 @@ const mandatory = frameMandatory.map((m) => {
 // --- Extraction completeness ---
 // A sentence counts as a qualification gate when it uses mandatory phrasing and names a
 // qualification, and is not about a protected characteristic.
-function hasQualificationGate(text) {
-  const sentences = String(text || "").split(/[.;\n]+/);
-  for (const sentence of sentences) {
+function countQualificationGates(text) {
+  let count = 0;
+  for (const sentence of String(text || "").split(/[.;\n]+/)) {
     if (MANDATORY_CUES.test(sentence) && QUALIFICATION_TERMS.test(sentence) && !PROTECTED_TERMS.test(sentence)) {
-      return true;
+      count += 1;
     }
   }
-  return false;
+  return count;
 }
 
+const gateSentences = countQualificationGates(torText);
 let mandatoryExtraction = "complete";
-if (frameMandatory.length === 0) {
-  mandatoryExtraction = hasQualificationGate(torText) ? "possibly_incomplete" : "none_found";
+if (gateSentences > frameMandatory.length) {
+  mandatoryExtraction = "possibly_incomplete";
+} else if (frameMandatory.length === 0) {
+  mandatoryExtraction = "none_found";
 }
 
 // --- Verdict ---
@@ -226,7 +256,7 @@ if (criteria.length === 0) {
 } else if (weightedScore >= FIX_THRESHOLD) {
   verdict = "go-with-fixes";
   if (!extractionOk) {
-    verdictReason = `Weighted score ${weightedScore}/100, but the ToR appears to state minimum qualifications and none were extracted. Check the ToR's minimum requirements manually before bidding.`;
+    verdictReason = `Weighted score ${weightedScore}/100, but the ToR appears to state more minimum qualifications (${gateSentences}) than were extracted (${frameMandatory.length}). Check the ToR's minimum requirements manually before bidding.`;
   } else if (unclear.length > 0) {
     verdictReason = `Weighted score ${weightedScore}/100, but ${unclear.length} mandatory requirement(s) are not evidenced in the profile (${unclear
       .map((m) => m.id)
@@ -261,6 +291,7 @@ output = {
   weighted_score: weightedScore,
   weights_stated_in_tor: frameCriteria.length > 0 && frameCriteria.every((c) => Boolean(c.weight_stated)),
   mandatory_extraction: mandatoryExtraction,
+  excluded,
   criteria,
   mandatory,
   submission_checklist: Array.isArray(frame && frame.submission_checklist) ? frame.submission_checklist : [],

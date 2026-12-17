@@ -60,8 +60,23 @@ export function ReportView({
       {/* Mandatory */}
       {report.mandatory_extraction === "possibly_incomplete" && (
         <div role="alert" className="rounded-lg border border-fix/40 bg-fix/5 p-4 text-fix">
-          The ToR appears to state minimum qualifications (e.g. a degree or years of experience), but no mandatory
-          requirement was extracted. Check its minimum qualifications manually before relying on this verdict.
+          The ToR appears to state more minimum qualifications (e.g. a degree or years of experience) than were
+          extracted. Check its minimum qualifications manually before relying on this verdict.
+        </div>
+      )}
+      {report.excluded.length > 0 && (
+        <div role="status" className="rounded-lg border border-rule bg-white p-4 text-sm">
+          <p className="font-medium">Not assessed: refers to a protected characteristic</p>
+          <p className="mt-1 text-muted">
+            These items were left out of the score and the verdict. Confirm them yourself against the ToR.
+          </p>
+          <ul className="mt-2 list-disc pl-5">
+            {report.excluded.map((e) => (
+              <li key={`${e.kind}-${e.id}`}>
+                <span className="font-mono text-xs text-muted">{e.id}</span> {e.text}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {report.mandatory_extraction === "none_found" && (

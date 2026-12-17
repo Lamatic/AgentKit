@@ -48,8 +48,9 @@ Design choices:
   The thresholds are constants at the top of the code node.
 - **An honest EOI.** The cover-letter step receives only `eoi_input`: criterion names, weights and verified quotes. It never sees model rationales, gaps or notes, and it is told never to claim a mandatory requirement that is not "met". The letter is still AI-written, so the app asks the user to check every claim before sending.
 - **Narrative follows evidence.** When a quote is rejected, the model's rationale or note that relied on it is withheld too, so an unsupported claim cannot survive in prose.
-- **A safety net for missed requirements.** If no mandatory requirement was extracted but a ToR sentence looks like a qualification gate (mandatory phrasing such as "must", "minimum" or "will not be considered", plus a degree, years of experience, certification or similar), the report flags the extraction as possibly incomplete and never returns **Go**. This is a heuristic, so it can miss unusual phrasing.
-- **Protected characteristics are never assessed.** An eligibility rule based on nationality, age, gender or similar is moved to the submission checklist for the applicant to confirm. It never affects the score or the verdict.
+- **A safety net for missed requirements.** If the ToR has more sentences that look like qualification gates than mandatory requirements were extracted (mandatory phrasing such as "must", "minimum" or "will not be considered", plus a degree, years of experience, certification or similar), the report flags the extraction as possibly incomplete and never returns **Go**. This is a heuristic, so it can miss unusual phrasing.
+- **Protected characteristics are never assessed.** The prompts move eligibility rules based on nationality, age, gender or similar to the submission checklist, and the code enforces it: any criterion or requirement that mentions one is removed from scoring and weights and listed as "not assessed".
+- **No verdict without evidence, either way.** A requirement marked "met" or "not met" needs a verified quote. Without one it becomes "not evidenced", so the model can neither pass nor veto a bid on its own say-so.
 - **Explicit assumptions.** When a ToR gives no weights, the model infers them and marks them `weight_stated: false`, and the UI labels them "partly inferred".
 
 ## What's in the kit
