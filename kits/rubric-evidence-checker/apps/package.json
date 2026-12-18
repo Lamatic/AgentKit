@@ -1,0 +1,34 @@
+{
+  "name": "rubric-evidence-checker",
+  "author": "Man Pratap Singh Shekhawat",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lamatic/AgentKit"
+  },
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "start": "next start",
+    "test": "node --experimental-strip-types --test lib/rubric.test.ts lib/verify.test.ts lib/priorities.test.ts lib/rate-limit.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "postcss": "8.5.35",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/*
+ * Look: a marked exam script. Cool paper, navy ink, faint blue ruled lines,
+ * a red margin line, and the examiner's red pen for marks. Evidence is
+ * highlighted in marker. All colours come from these tokens so light and
+ * dark stay in step.
+ */
+:root {
+  color-scheme: light;
+  --desk: #e9edf3;
+  --paper: #ffffff;
+  --ink: #1b2a4a;
+  --ink-soft: #4a5876;
+  --rule: #d6dfec;
+  --line: #c4cedd;
+  --margin: #e8a0a8;
+  --red: #b42318;
+  --tag: #b42318;
+  --hl-met: #fff07a;
+  --hl-partial: #ffd7a3;
+  --focus: #2f5bd3;
+  --button: #1b2a4a;
+  --button-ink: #ffffff;
+}
+
+/* follow the system unless the reader picked a theme */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --desk: #0d1320;
+    --paper: #161f31;
+    --ink: #e3e9f3;
+    --ink-soft: #a9b5c9;
+    --rule: #233049;
+    --line: #34425e;
+    --margin: #6e3a44;
+    --red: #ff8f85;
+    --tag: #ffd0cb;
+    --hl-met: rgb(255 228 60 / 0.28);
+    --hl-partial: rgb(255 160 80 / 0.3);
+    --focus: #8fb0ff;
+    --button: #e3e9f3;
+    --button-ink: #10192b;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #0d1320;
+  --paper: #161f31;
+  --ink: #e3e9f3;
+  --ink-soft: #a9b5c9;
+  --rule: #233049;
+  --line: #34425e;
+  --margin: #6e3a44;
+  --red: #ff8f85;
+  --tag: #ffd0cb;
+  --hl-met: rgb(255 228 60 / 0.28);
+  --hl-partial: rgb(255 160 80 / 0.3);
+  --focus: #8fb0ff;
+  --button: #e3e9f3;
+  --button-ink: #10192b;
+}
+
+@theme inline {
+  --color-desk: var(--desk);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-line: var(--line);
+  --color-margin: var(--margin);
+  --color-red-pen: var(--red);
+  /* criterion labels sit on the highlight, so dark mode needs a lighter red to stay readable */
+  --color-tag: var(--tag);
+  --color-hl-met: var(--hl-met);
+  --color-hl-partial: var(--hl-partial);
+  --color-focus: var(--focus);
+  --color-button: var(--button);
+  --color-button-ink: var(--button-ink);
+  --font-sans: var(--font-fira), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-crimson), "Iowan Old Style", Georgia, serif;
+}
+
+body {
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "lnum", "tnum";
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/*
+ * Ruled answer paper: blue lines every 2rem, plus the red margin line.
+ * Text inside sits on the lines because its line-height is also 2rem.
+ */
+.ruled {
+  --gutter: 3.25rem;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, transparent calc(var(--gutter) - 1px), var(--margin) calc(var(--gutter) - 1px), var(--margin) var(--gutter), transparent var(--gutter)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), var(--rule) calc(2rem - 1px), var(--rule) 2rem);
+  background-attachment: local;
+  line-height: 2rem;
+  padding: 2rem 1.25rem 2rem calc(var(--gutter) + 1rem);
+}
+
+@media (max-width: 480px) {
+  .ruled {
+    --gutter: 1.75rem;
+  }
+}
+
+/* the examiner's circle around the score, drawn once when the result appears */
+.pen-circle {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: draw 700ms ease-out 150ms forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pen-circle {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+mark {
+  color: inherit;
+}

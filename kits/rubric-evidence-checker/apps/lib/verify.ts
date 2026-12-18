@@ -1,0 +1,296 @@
+/**
+ * Checks the flow's output against the actual draft.
+ * The LLM says whether a criterion is covered, but here we check the quote it gave is really
+ * in the draft. If a "met"/"partial" quote can't be found it becomes "unverified" and gets
+ * 0 credit, so a made-up quote can't push the coverage up.
+ */
+
+import type { Criterion } from "./rubric";
+
+export type ModelStatus = "met" | "partial" | "missing";
+export type FinalStatus = ModelStatus | "unverified" | "not_assessed";
+
+export type RawResult = {
+  criterion_id?: unknown;
+  status?: unknown;
+  evidence_quote?: unknown;
+  reasoning?: unknown;
+  next_step?: unknown;
+};
+
+export type QuoteMatch = {
+  found: boolean;
+  /** paragraph number (starting at 1) where the quote starts */
+  paragraph: number | null;
+  /** start/end position in the original draft, used for highlighting */
+  start: number | null;
+  end: number | null;
+};
+
+export type CheckedResult = {
+  id: string;
+  criterion: string;
+  marks: number | null;
+  modelStatus: ModelStatus | null;
+  status: FinalStatus;
+  quote: string;
+  match: QuoteMatch;
+  reasoning: string;
+  nextStep: string;
+  note: string | null;
+};
+
+export type Coverage = {
+  /** 0-100. weighted by marks if every criterion has marks, otherwise all count the same */
+  percent: number;
+  weighted: boolean;
+  counts: Record<FinalStatus, number>;
+};
+
+export type CheckReport = {
+  results: CheckedResult[];
+  coverage: Coverage;
+  /** problems in the model output (duplicate/unknown ids), shown to the user */
+  issues: string[];
+};
+
+export const MIN_QUOTE_WORDS = 4;
+
+const SCORE: Record<FinalStatus, number> = {
+  met: 1,
+  partial: 0.5,
+  missing: 0,
+  unverified: 0,
+  not_assessed: 0,
+};
+
+// characters that often differ between the draft and a copied quote but mean the same thing
+const CHAR_EQUIVALENTS: Record<string, string> = {
+  "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'",
+  "“": '"', "”": '"', "„": '"', "‟": '"', "″": '"',
+  "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-", "−": "-",
+  " ": " ", " ": " ", " ": " ",
+};
+const ZERO_WIDTH = /[​-‍⁠﻿­]/;
+
+/**
+ * Normalises text for matching (case, spaces, quote and dash styles). Also keeps a map from
+ * each normalised character back to its position in the original text.
+ */
+export function normalizeWithMap(text: string): { norm: string; map: number[] } {
+  let norm = "";
+  const map: number[] = [];
+  let lastWasSpace = true; // trims leading whitespace
+
+  for (let i = 0; i < text.length; i++) {
+    const code = text.codePointAt(i)!;
+    const original = String.fromCodePoint(code);
+    const width = original.length;
+    if (ZERO_WIDTH.test(original)) {
+      i += width - 1;
+      continue;
+    }
+    const mapped = (CHAR_EQUIVALENTS[original] ?? original).normalize("NFKC").toLowerCase();
+    for (const ch of mapped) {
+      if (/\s/.test(ch)) {
+        if (!lastWasSpace) {
+          norm += " ";
+          map.push(i);
+          lastWasSpace = true;
+        }
+      } else {
+        norm += ch;
+        // ch can be two UTF-16 units (emoji and the like), and the map needs one entry per unit
+        for (let k = 0; k < ch.length; k++) map.push(i);
+        lastWasSpace = false;
+      }
+    }
+    i += width - 1;
+  }
+  if (norm.endsWith(" ")) {
+    norm = norm.slice(0, -1);
+    map.pop();
+  }
+  return { norm, map };
+}
+
+// quote marks / punctuation the model sometimes adds around a copied passage
+const WRAPPERS = /^["'`\s]+|["'`\s]+$/g;
+const TRAILING_PUNCT = /[.,;:!?]+$/;
+
+function paragraphStarts(draft: string): number[] {
+  const starts = [0];
+  const re = /\n[ \t]*\n+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(draft)) !== null) starts.push(m.index + m[0].length);
+  return starts;
+}
+
+/** The quote the way it gets matched: without the quote marks the model sometimes wraps it in. */
+export function cleanQuote(quote: string): string {
+  return quote.replace(WRAPPERS, "");
+}
+
+// letters, digits and combining marks (accents, and vowel signs in scripts like Devanagari),
+// so a quote can't stop between a letter and the mark that belongs to it
+const WORD_CHAR = /[\p{L}\p{N}\p{M}_]/u;
+
+// the whole character just before / at a UTF-16 index, so a letter stored as two
+// UTF-16 units isn't looked at half at a time
+function charBefore(s: string, i: number): string | undefined {
+  if (i <= 0) return undefined;
+  const low = s.charCodeAt(i - 1);
+  const start = low >= 0xdc00 && low <= 0xdfff && i >= 2 ? i - 2 : i - 1;
+  return String.fromCodePoint(s.codePointAt(start)!);
+}
+function charAt(s: string, i: number): string | undefined {
+  return i < s.length ? String.fromCodePoint(s.codePointAt(i)!) : undefined;
+}
+
+// A match has to start and end on whole words, so "We decided to use Go" doesn't match inside "Google".
+function wholeWords(hay: string, at: number, needle: string): boolean {
+  const before = charBefore(hay, at);
+  const after = charAt(hay, at + needle.length);
+  if (WORD_CHAR.test(charAt(needle, 0)!) && before !== undefined && WORD_CHAR.test(before)) return false;
+  if (WORD_CHAR.test(charBefore(needle, needle.length)!) && after !== undefined && WORD_CHAR.test(after)) return false;
+  return true;
+}
+
+export function findQuote(draft: string, quote: string): QuoteMatch {
+  const none: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
+  const cleaned = cleanQuote(quote);
+  if (!cleaned) return none;
+
+  const { norm: normDraft, map } = normalizeWithMap(draft);
+  const candidates = [normalizeWithMap(cleaned).norm];
+  const withoutPunct = candidates[0].replace(TRAILING_PUNCT, "");
+  if (withoutPunct && withoutPunct !== candidates[0]) candidates.push(withoutPunct);
+
+  for (const needle of candidates) {
+    if (!needle) continue;
+    // keep looking if the first hit cuts a word, a later one might be whole
+    let at = normDraft.indexOf(needle);
+    while (at !== -1 && !wholeWords(normDraft, at, needle)) at = normDraft.indexOf(needle, at + 1);
+    if (at === -1) continue;
+    const start = map[at];
+    const lastOriginal = map[at + needle.length - 1];
+    const end = lastOriginal + String.fromCodePoint(draft.codePointAt(lastOriginal)!).length;
+    const starts = paragraphStarts(draft);
+    let paragraph = 1;
+    for (let p = 0; p < starts.length; p++) if (starts[p] <= start) paragraph = p + 1;
+    return { found: true, paragraph, start, end };
+  }
+  return none;
+}
+
+export function toModelStatus(value: unknown): ModelStatus | null {
+  if (typeof value !== "string") return null;
+  const s = value.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  if (s === "met" || s === "fully met" || s === "meets") return "met";
+  if (s === "partial" || s === "partially met" || s === "partly met") return "partial";
+  if (s === "missing" || s === "not met" || s === "unmet" || s === "absent") return "missing";
+  return null;
+}
+
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const wordCount = (s: string) => (s.match(/\S+/g) ?? []).length;
+
+export function checkResults(criteria: Criterion[], raw: unknown, draft: string): CheckReport {
+  const issues: string[] = [];
+  const byId = new Map<string, RawResult>();
+  const duplicated = new Set<string>();
+  const known = new Set(criteria.map((c) => c.id));
+
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const r = item as RawResult;
+    const id = text(r.criterion_id).toUpperCase();
+    if (!known.has(id)) {
+      issues.push(`The model returned a result for an unknown criterion (${id || "no id"}); it was ignored.`);
+      continue;
+    }
+    if (byId.has(id)) {
+      // two answers for one criterion can disagree, so neither is trusted
+      if (!duplicated.has(id)) issues.push(`The model returned ${id} more than once, so ${id} isn't counted.`);
+      duplicated.add(id);
+      continue;
+    }
+    byId.set(id, r);
+  }
+
+  const results: CheckedResult[] = criteria.map((c) => {
+    const r = byId.get(c.id);
+    const base = { id: c.id, criterion: c.criterion, marks: c.marks };
+    const noMatch: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
+
+    if (duplicated.has(c.id)) {
+      return {
+        ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch,
+        reasoning: "", nextStep: "", note: "The model gave more than one answer for this criterion, so it isn't counted. Run the check again.",
+      };
+    }
+    if (!r) {
+      return {
+        ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch,
+        reasoning: "", nextStep: "", note: "The model did not return a result for this criterion. Run the check again.",
+      };
+    }
+
+    const modelStatus = toModelStatus(r.status);
+    const quote = text(r.evidence_quote);
+    const reasoning = text(r.reasoning);
+    const nextStep = text(r.next_step);
+
+    if (modelStatus === null) {
+      return {
+        ...base, modelStatus: null, status: "not_assessed", quote, match: noMatch, reasoning, nextStep,
+        note: `The model gave an unrecognised status (${JSON.stringify(text(r.status) || r.status)}), so this criterion isn't counted.`,
+      };
+    }
+    if (modelStatus === "missing") {
+      return { ...base, modelStatus, status: "missing", quote: "", match: noMatch, reasoning, nextStep, note: null };
+    }
+
+    // met / partial only count if the quote is actually in the draft
+    if (!quote) {
+      return {
+        ...base, modelStatus, status: "unverified", quote, match: noMatch, reasoning, nextStep,
+        note: "Marked as covered but no quote was given as evidence, so it isn't counted.",
+      };
+    }
+    const match = findQuote(draft, quote);
+    if (!match.found) {
+      return {
+        ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
+        note: "The quote given as evidence isn't in your draft word for word, so this isn't counted. Check this criterion yourself.",
+      };
+    }
+    // count the words in what actually matched in the draft, not in the model's text,
+    // which can have an ellipsis or other punctuation the matcher dropped
+    if (wordCount(draft.slice(match.start!, match.end!)) < MIN_QUOTE_WORDS) {
+      return {
+        ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
+        note: `The evidence is too short (under ${MIN_QUOTE_WORDS} words) to show this criterion is covered, so it isn't counted.`,
+      };
+    }
+    return { ...base, modelStatus, status: modelStatus, quote, match, reasoning, nextStep, note: null };
+  });
+
+  return { results, coverage: computeCoverage(results), issues };
+}
+
+export function computeCoverage(results: CheckedResult[]): Coverage {
+  const counts: Record<FinalStatus, number> = { met: 0, partial: 0, missing: 0, unverified: 0, not_assessed: 0 };
+  for (const r of results) counts[r.status] += 1;
+
+  const weighted = results.length > 0 && results.every((r) => r.marks !== null && r.marks > 0);
+  let total = 0;
+  let earned = 0;
+  for (const r of results) {
+    const w = weighted ? (r.marks as number) : 1;
+    total += w;
+    earned += w * SCORE[r.status];
+  }
+  const percent = total > 0 ? Math.round((earned / total) * 100) : 0;
+  return { percent, weighted, counts };
+}

@@ -1,0 +1,125 @@
+# Rubric Evidence Checker
+
+Paste your assignment rubric and your draft, and see which criteria you've actually covered before you submit. Every criterion comes back as **met**, **partial** or **missing**, along with the exact line from your draft that proves it. That line is then checked against your draft in code, so the tool can't just say "looks good" without showing you where.
+
+**Live demo:** [rubric-evidence-checker.vercel.app](https://rubric-evidence-checker.vercel.app). Click **Try an example**, then **Check my draft**.
+
+![Results for the example draft: 70% coverage, one criterion flagged as unverified](assets/screenshot.png)
+
+## The problem
+
+Most of us only find out we missed a rubric point after the marks come back. The rubric was there the whole time, but going through a 1,500-word draft against 8 criteria by hand is boring, and it's really easy to convince yourself something is covered when it isn't.
+
+Asking a chatbot "does my essay meet this rubric?" doesn't really fix it. It usually says yes, and sometimes it points to "evidence" that isn't even in your draft. Being told "you covered the course reading" because of a sentence you never wrote is worse than getting no feedback.
+
+## How it works
+
+I split the work so the LLM only does the part it's good at, and plain code does the rest.
+
+1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%" and "| 10".
+2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt and constitution don't let it write any part of the assignment.
+3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing.
+4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
+
+## What you get
+
+Your draft comes back marked like an exam script: the verified evidence highlighted and labelled with its criterion, the coverage score circled, and the top things to fix first. Next to it, a marking scheme gives each criterion its verdict, the marks it earns, the quote and the next step.
+
+The screenshot shows what happens when the model gets it wrong. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
+
+When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%.
+
+## Why I built it this way
+
+- **No evidence, no credit.** A rubric checker is only useful if you can trust its "met". Asking for an exact quote and checking it in code means the student can see the proof for themselves.
+- **Feedback, not ghostwriting.** Next steps say *what* to add ("name one concrete action, who does it and when"), never the actual sentences. That keeps it on the right side of academic integrity rules.
+- **Coverage, not a grade.** It tells you how much of the rubric your draft clearly addresses. It doesn't predict marks, because judging quality is the marker's job.
+- **One flow, kept simple.** One structured call keeps it fast and cheap, and the code around it does the checking.
+- **The model doesn't get the last word on priorities.** "Fix these first" in `apps/lib/priorities.ts` only lists criteria the checker says still need work. The model's `top_priorities` set the order, and when it writes "C5: be specific" its wording is kept for that criterion. Free text with no criterion ID is dropped, because it can't be tied to a criterion (in testing the model also sent just "C4", "C5"). A criterion whose evidence was rejected says "check this one yourself" instead of reusing the advice the model wrote for its rejected verdict.
+- **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed. And if the checker overrules any of the AI's verdicts, the AI's overall summary is hidden, because it was written before the check and could still say the draft is ready.
+
+## Limitations
+
+- Quote matching is strict on wording. If the model quotes a sentence with a small change (like fixing a typo), it won't match and that criterion shows as unverified. I'd rather it under-credit than over-credit a student.
+- A real quote proves the criterion is *addressed*, not that it's done *well*. Met vs partial is still the model's call, so the reason is shown next to each one.
+- Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note.
+- Put one criterion per line. Big descriptor grids (a full "excellent / good / poor" table) work better if you paste just the criterion names.
+- Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
+- Each check is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 200 a day by default, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
+
+## Prerequisites
+
+- A [Lamatic](https://lamatic.ai) account and project
+- An LLM provider credential added in Lamatic Studio
+- Node.js 20.9+ and npm 9+ (Next.js 16 needs 20.9+; `npm test` needs Node 22.6+ because it runs the TypeScript tests directly)
+
+## Setup
+
+### 1. Create the flow in Lamatic Studio
+
+1. Create a new flow named `rubric-check`.
+2. Add an **API Request** trigger with this schema: `{ "brief": "string", "criteria": "string", "draft": "string" }`.
+3. Add a **Generate JSON** (Instructor LLM) node. Paste the system prompt from `prompts/rubric-check_instructor-llmnode-178_system_0.md`, the user prompt from `prompts/rubric-check_instructor-llmnode-178_user_1.md`, and the JSON schema from the `InstructorLLMNode_178` node in `flows/rubric-check.ts`. Pick your model.
+4. Map the **API Response** to `summary`, `results` and `top_priorities` from the Generate JSON node, as in `flows/rubric-check.ts`.
+5. **Check the node IDs.** Studio names nodes itself, so yours may not match mine. The user prompt reads `{{triggerNode_1.output.brief}}`, `{{triggerNode_1.output.criteria}}` and `{{triggerNode_1.output.draft}}`: if your API Request node has a different ID, replace all three `triggerNode_1` with it, otherwise the model gets empty inputs. Do the same in the response mapping if your Generate JSON node isn't `InstructorLLMNode_178`. Run Studio's test with the example input and check that the answer mentions your criteria.
+6. Deploy the flow and copy its Flow ID.
+
+### 2. Run the app
+
+```bash
+cd kits/rubric-evidence-checker/apps
+cp .env.example .env.local
+# fill in LAMATIC_API_URL, LAMATIC_PROJECT_ID, LAMATIC_API_KEY, RUBRIC_CHECK_FLOW_ID
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 and click **Try an example**.
+
+To run the unit tests for the rubric parser and the evidence checks:
+
+```bash
+npm test
+```
+
+### 3. Deploy to Vercel
+
+Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence-checker/apps`) and set the same four environment variables.
+
+## Environment variables
+
+| Variable | Where to find it |
+|---|---|
+| `LAMATIC_API_URL` | Studio → Settings → API Docs (GraphQL endpoint) |
+| `LAMATIC_PROJECT_ID` | Studio → Settings → Project |
+| `LAMATIC_API_KEY` | Studio → Settings → API Keys |
+| `RUBRIC_CHECK_FLOW_ID` | Studio → `rubric-check` flow → Details → Flow ID |
+| `CHECKS_PER_10_MIN` | Optional. Checks one visitor can run every 10 minutes (default 5) |
+| `CHECKS_PER_DAY` | Optional. Checks everyone together can run per day (default 200) |
+
+## Project structure
+
+```
+kits/rubric-evidence-checker/
+├── lamatic.config.ts          # kit metadata and the rubric-check step
+├── agent.md                   # agent identity and capabilities
+├── constitutions/default.md   # academic integrity, accuracy and safety rules
+├── flows/rubric-check.ts      # API Request → Generate JSON → API Response
+├── prompts/                   # system and user prompts for the LLM node
+├── model-configs/             # model settings for the LLM node
+├── assets/screenshot.png
+└── apps/                      # Next.js app
+    ├── actions/orchestrate.ts # validate → call the flow → verify
+    ├── lib/rubric.ts          # rubric parsing and input limits
+    ├── lib/verify.ts          # quote verification and coverage
+    ├── lib/priorities.ts      # turns the model's priorities into clear actions
+    ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
+    ├── lib/*.test.ts          # unit tests (node --test)
+    ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
+    ├── app/fonts/             # Fira Sans and Crimson Text, bundled (SIL Open Font License)
+    └── components/            # form, marked draft, marking scheme, theme switch
+```
+
+## Disclaimer
+
+This tool only gives feedback on rubric coverage. It doesn't write assignments, guarantee marks or replace your teacher's judgement. Check your university's rules on using AI tools before you use it for graded work.
