@@ -10,6 +10,7 @@ export default {
     { id: "rubric-check", type: "mandatory" as const, envKey: "RUBRIC_CHECK_FLOW_ID" },
   ],
   links: {
+    demo: "https://rubric-evidence-checker.vercel.app",
     github: "https://github.com/Lamatic/AgentKit/tree/main/kits/rubric-evidence-checker",
     deploy:
       "https://vercel.com/new/clone?repository-url=https://github.com/Lamatic/AgentKit&root-directory=kits%2Frubric-evidence-checker%2Fapps&env=RUBRIC_CHECK_FLOW_ID,LAMATIC_API_URL,LAMATIC_PROJECT_ID,LAMATIC_API_KEY&envDescription=Lamatic%20project%20credentials%20and%20the%20rubric-check%20flow%20ID&envLink=https://github.com/Lamatic/AgentKit/tree/main/kits/rubric-evidence-checker",

@@ -2,6 +2,8 @@
 
 Paste your assignment rubric and your draft, and see which criteria you've actually covered before you submit. Every criterion comes back as **met**, **partial** or **missing**, along with the exact line from your draft that proves it. That line is then checked against your draft in code, so the tool can't just say "looks good" without showing you where.
 
+**Live demo:** [rubric-evidence-checker.vercel.app](https://rubric-evidence-checker.vercel.app). Click **Try an example**, then **Check my draft**.
+
 ![Results for the example draft: 70% coverage, one criterion flagged as unverified](assets/screenshot.png)
 
 ## The problem
