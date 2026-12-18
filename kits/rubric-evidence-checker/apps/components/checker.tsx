@@ -6,8 +6,8 @@ import { countWords, LIMITS } from "@/lib/rubric";
 import { SAMPLE_BRIEF, SAMPLE_DRAFT, SAMPLE_RUBRIC } from "@/lib/sample";
 import { Results } from "./results";
 
-const field =
-  "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
+const box =
+  "mt-2 block w-full rounded-md border border-line bg-paper px-3 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-ink-soft/70 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25";
 
 export function Checker() {
   const [rubric, setRubric] = useState("");
@@ -41,43 +41,30 @@ export function Checker() {
   }
 
   return (
-    <div className="space-y-8">
-      <form onSubmit={submit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Your assignment</h2>
-          <button
-            type="button"
-            onClick={loadSample}
-            // loading the example mid-check would let the old result land on top of it
-            disabled={pending}
-            className="text-sm font-medium text-indigo-700 hover:text-indigo-900 hover:underline disabled:cursor-wait disabled:opacity-50"
-          >
-            Try an example
-          </button>
-        </div>
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-5">
+    <div className="space-y-14">
+      <form onSubmit={submit}>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="space-y-6">
             <label className="block">
-              <span className="text-sm font-medium">Rubric (one criterion per line)</span>
+              <span className="font-medium">Rubric</span>
+              <span className="block text-sm text-ink-soft">
+                One criterion per line. Marks like &quot;(10 marks)&quot;, &quot;[10]&quot; or &quot;20%&quot; are picked up.
+              </span>
               <textarea
-                className={`${field} h-48 font-mono`}
+                className={`${box} h-56`}
                 value={rubric}
                 onChange={(e) => setRubric(e.target.value)}
                 maxLength={LIMITS.maxRubricChars}
                 placeholder={"1. Clear introduction (10 marks)\n2. Uses three academic sources (20 marks)\n3. ..."}
                 required
               />
-              <span className="mt-1 block text-xs text-slate-500">
-                Marks like &quot;(10 marks)&quot;, &quot;[10]&quot; or &quot;20%&quot; are picked up automatically.
-              </span>
             </label>
             <label className="block">
-              <span className="text-sm font-medium">
-                Assignment brief <span className="font-normal text-slate-500">(optional)</span>
+              <span className="font-medium">
+                Assignment brief <span className="font-normal text-ink-soft">(optional)</span>
               </span>
               <textarea
-                className={`${field} h-24`}
+                className={`${box} h-28`}
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
                 maxLength={LIMITS.maxBriefChars}
@@ -87,34 +74,45 @@ export function Checker() {
           </div>
 
           <label className="block">
-            <span className="text-sm font-medium">Your draft</span>
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="font-medium">Your draft</span>
+              <span className="text-sm tabular-nums text-ink-soft">{words.toLocaleString("en-US")} words</span>
+            </span>
             <textarea
-              className={`${field} h-[22rem]`}
+              className="ruled mt-2 block h-[26rem] w-full resize-y rounded-md border border-line font-serif text-[1.125rem] text-ink placeholder:text-ink-soft/70 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               maxLength={LIMITS.maxDraftChars}
               placeholder="Paste your draft here"
               required
             />
-            <span className="mt-1 block text-xs text-slate-500">{words.toLocaleString("en-US")} words</span>
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
           <button
             type="submit"
             disabled={pending}
-            className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
+            className="min-h-11 rounded-md bg-button px-6 py-2.5 font-medium text-button-ink transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
           >
             {pending ? "Checking your draft…" : "Check my draft"}
           </button>
-          <span className="text-xs text-slate-500">Your text is sent to the Lamatic flow for this check only.</span>
+          <button
+            type="button"
+            onClick={loadSample}
+            // loading the example mid-check would let the old result land on top of it
+            disabled={pending}
+            className="min-h-11 rounded-md px-2 font-medium text-ink underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink disabled:cursor-wait disabled:opacity-50"
+          >
+            Try an example
+          </button>
+          <span className="text-sm text-ink-soft">Your text is sent to the Lamatic flow for this check only.</span>
         </div>
       </form>
 
       <div aria-live="polite">
         {outcome && !outcome.ok && (
-          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <p role="alert" className="border-l-2 border-red-pen bg-paper px-4 py-3 text-red-pen">
             {outcome.error}
           </p>
         )}

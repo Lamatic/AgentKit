@@ -1,36 +1,45 @@
-import type { FinalStatus } from "./verify";
+import type { CheckedResult, FinalStatus } from "./verify";
 
-export const STATUS: Record<FinalStatus, { label: string; badge: string; mark: string; help: string }> = {
+/** How each verdict reads on the page: the label, the examiner's pen mark, and the highlight for its evidence. */
+export const STATUS: Record<FinalStatus, { label: string; pen: "tick" | "half" | "cross" | "query" | "dash"; mark: string; help: string }> = {
   met: {
     label: "Met",
-    badge: "bg-emerald-100 text-emerald-800 ring-emerald-600/20",
-    mark: "bg-emerald-100 decoration-emerald-500",
+    pen: "tick",
+    mark: "bg-hl-met",
     help: "Covered, and the evidence was found in your draft.",
   },
   partial: {
     label: "Partial",
-    badge: "bg-amber-100 text-amber-900 ring-amber-600/20",
-    mark: "bg-amber-100 decoration-amber-500",
+    pen: "half",
+    mark: "bg-hl-partial",
     help: "Touched on but not fully covered. Counts as half.",
   },
   missing: {
     label: "Missing",
-    badge: "bg-rose-100 text-rose-800 ring-rose-600/20",
+    pen: "cross",
     mark: "",
     help: "Not addressed in your draft.",
   },
   unverified: {
     label: "Unverified",
-    badge: "bg-violet-100 text-violet-800 ring-violet-600/20",
+    pen: "query",
     mark: "",
     help: "The AI said this was covered, but its evidence couldn't be confirmed in your draft, so it isn't counted.",
   },
   not_assessed: {
     label: "Not assessed",
-    badge: "bg-slate-200 text-slate-700 ring-slate-500/20",
+    pen: "dash",
     mark: "",
     help: "No usable result came back for this criterion.",
   },
 };
 
 export const STATUS_ORDER: FinalStatus[] = ["met", "partial", "missing", "unverified", "not_assessed"];
+
+/** Marks a criterion earns, using the same rule as the coverage score: met is full marks, partial is half. */
+export function awardedMarks(r: Pick<CheckedResult, "status" | "marks">): number | null {
+  if (r.marks === null) return null;
+  if (r.status === "met") return r.marks;
+  if (r.status === "partial") return r.marks / 2;
+  return 0;
+}

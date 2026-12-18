@@ -23,7 +23,7 @@ I split the work so the LLM only does the part it's good at, and plain code does
 
 ## What you get
 
-A coverage score, the top things to fix first, a card for each criterion, and your draft with the verified evidence highlighted and labelled.
+Your draft comes back marked like an exam script: the verified evidence highlighted and labelled with its criterion, the coverage score circled, and the top things to fix first. Next to it, a marking scheme gives each criterion its verdict, the marks it earns, the quote and the next step.
 
 The screenshot shows what happens when the model gets it wrong. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
 
@@ -116,7 +116,8 @@ kits/rubric-evidence-checker/
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
     ├── lib/*.test.ts          # unit tests (node --test)
     ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
-    └── components/            # form, results and highlighted draft
+    ├── app/fonts/             # Fira Sans and Crimson Text, bundled (SIL Open Font License)
+    └── components/            # form, marked draft, marking scheme, theme switch
 ```
 
 ## Disclaimer

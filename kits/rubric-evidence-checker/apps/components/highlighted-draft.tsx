@@ -25,9 +25,9 @@ export function evidenceSpans(results: CheckedResult[]): Span[] {
   return merged;
 }
 
+/** The checked draft as ruled paper, with every verified quote highlighted and tagged with its criterion. */
 export function HighlightedDraft({ draft, results }: { draft: string; results: CheckedResult[] }) {
   const spans = evidenceSpans(results);
-  if (spans.length === 0) return null;
 
   const parts: ReactNode[] = [];
   let cursor = 0;
@@ -36,25 +36,16 @@ export function HighlightedDraft({ draft, results }: { draft: string; results: C
     parts.push(
       <mark
         key={i}
-        className={`rounded px-0.5 underline decoration-2 underline-offset-2 ${STATUS[s.status].mark}`}
+        className={`box-decoration-clone rounded-[2px] px-0.5 ${STATUS[s.status].mark}`}
         title={`Evidence for ${s.ids.join(", ")}`}
       >
         {draft.slice(s.start, s.end)}
-        <sup className="ml-0.5 text-[10px] font-semibold not-italic text-slate-500">{s.ids.join(",")}</sup>
+        <sup className="ml-1 font-sans text-[11px] font-semibold not-italic text-tag">{s.ids.join(", ")}</sup>
       </mark>,
     );
     cursor = s.end;
   });
   if (cursor < draft.length) parts.push(draft.slice(cursor));
 
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <h2 className="text-lg font-semibold">Your draft, with the verified evidence highlighted</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        Only quotes that were found in your draft are highlighted. The small labels show which criterion each one
-        supports.
-      </p>
-      <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-slate-800">{parts}</div>
-    </div>
-  );
+  return <div className="ruled whitespace-pre-wrap font-serif text-[1.125rem] text-ink">{parts}</div>;
 }

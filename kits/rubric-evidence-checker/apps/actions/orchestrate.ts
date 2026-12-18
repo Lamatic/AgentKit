@@ -99,7 +99,7 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
       report,
       summary: overruled === 0 ? modelSummary : "",
       summaryNote: overruled === 0 ? null :
-        `The AI's overall summary is hidden because ${overruled === 1 ? "one of its verdicts" : `${overruled} of its verdicts`} couldn't be confirmed against your draft. Go by the cards below.`,
+        `The AI's overall summary is hidden because ${overruled === 1 ? "one of its verdicts" : `${overruled} of its verdicts`} couldn't be confirmed against your draft. Go by the marking scheme instead.`,
       priorities: buildPriorities(report.results, priorities),
       draftWords: countWords(draft),
     };
