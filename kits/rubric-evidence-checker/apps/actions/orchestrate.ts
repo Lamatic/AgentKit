@@ -4,6 +4,16 @@ import { executeFlow, unwrap, UserFacingError } from "@/lib/lamatic-client";
 import { countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckReport } from "@/lib/verify";
+import { clientKey, createRateLimiter, envLimit } from "@/lib/rate-limit";
+import { headers } from "next/headers";
+
+// every check costs one LLM call on the owner's Lamatic credentials, so a public deploy
+// needs a limit. Both numbers can be changed with env vars.
+const rateLimit = createRateLimiter({
+  perClient: envLimit(process.env.CHECKS_PER_10_MIN, 5),
+  windowMs: 10 * 60 * 1000,
+  globalPerDay: envLimit(process.env.CHECKS_PER_DAY, 200),
+});
 
 export type CheckInput = {
   rubric: string;
@@ -47,6 +57,19 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
   if (draftError) return { ok: false, error: draftError };
   if (brief.length > LIMITS.maxBriefChars) {
     return { ok: false, error: `The assignment brief is too long (over ${LIMITS.maxBriefChars.toLocaleString("en-US")} characters).` };
+  }
+
+  // counted only after the inputs pass, so a typo in the form doesn't use up a check
+  const h = await headers();
+  const limited = rateLimit(clientKey(h.get("x-forwarded-for"), h.get("x-real-ip")));
+  if (!limited.allowed) {
+    const minutes = Math.ceil(limited.retryAfterSeconds / 60);
+    return {
+      ok: false,
+      error: limited.reason === "client"
+        ? `You've run a lot of checks in a short time. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`
+        : "This demo has reached its limit of checks for today. Try again tomorrow, or run the kit with your own Lamatic keys.",
+    };
   }
 
   const flowId = process.env.RUBRIC_CHECK_FLOW_ID;

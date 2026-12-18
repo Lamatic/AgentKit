@@ -43,7 +43,7 @@ When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same exampl
 - Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note.
 - Put one criterion per line. Big descriptor grids (a full "excellent / good / poor" table) work better if you paste just the criterion names.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
-- Each check is one LLM call on your Lamatic credentials. There's no login or rate limiting yet, so add both before putting it online for the public.
+- Each check is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 200 a day by default, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 
 ## Prerequisites
 
@@ -92,6 +92,8 @@ Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence
 | `LAMATIC_PROJECT_ID` | Studio → Settings → Project |
 | `LAMATIC_API_KEY` | Studio → Settings → API Keys |
 | `RUBRIC_CHECK_FLOW_ID` | Studio → `rubric-check` flow → Details → Flow ID |
+| `CHECKS_PER_10_MIN` | Optional. Checks one visitor can run every 10 minutes (default 5) |
+| `CHECKS_PER_DAY` | Optional. Checks everyone together can run per day (default 200) |
 
 ## Project structure
 
@@ -109,6 +111,7 @@ kits/rubric-evidence-checker/
     ├── lib/rubric.ts          # rubric parsing and input limits
     ├── lib/verify.ts          # quote verification and coverage
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
+    ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
     ├── lib/*.test.ts          # unit tests (node --test)
     ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
     └── components/            # form, results and highlighted draft

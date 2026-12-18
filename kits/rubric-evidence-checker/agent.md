@@ -52,7 +52,7 @@ Single flow. The app parses and validates the rubric and draft before calling it
   - Must follow the JSON schema; one result per criterion ID; quotes copied word for word; next steps describe what to do, not the wording to use; written in the draft's language.
 - Operational limits
   - One LLM call per check; provider rate limits and latency apply. The app times out after 120 seconds.
-  - The app has no authentication or rate limiting; add both before a public deployment.
+  - The app limits checks per visitor (default 5 every 10 minutes) and per day (default 200) in server memory. It has no authentication; add sign-in and a shared rate limit before a real public launch.
 
 ## Integration Reference
 
@@ -66,6 +66,8 @@ Single flow. The app parses and validates the rubric and draft before calling it
 - `LAMATIC_PROJECT_ID`: Lamatic project ID (Studio → Settings → Project).
 - `LAMATIC_API_KEY`: Lamatic API key (Studio → Settings → API Keys).
 - `RUBRIC_CHECK_FLOW_ID`: ID of the deployed `rubric-check` flow.
+- `CHECKS_PER_10_MIN` (optional): checks one visitor can run every 10 minutes, default 5.
+- `CHECKS_PER_DAY` (optional): checks everyone together can run per day, default 200.
 
 ## Quickstart
 1. Create and deploy the `rubric-check` flow in Lamatic Studio from `flows/rubric-check.ts` and the prompts in `prompts/`.
@@ -80,6 +82,7 @@ Single flow. The app parses and validates the rubric and draft before calling it
 | "No criteria found" | Rubric pasted as one paragraph or only headings | Put each criterion on its own line |
 | "Found more than 25 criteria" | Full descriptor grid pasted | Paste only the criterion names |
 | "RUBRIC_CHECK_FLOW_ID is not set" | Missing env var | Add it to `apps/.env.local` and restart |
-| "Lamatic request failed (HTTP 401/403)" | Wrong API key or project ID | Copy both again from Studio → Settings |
+| "The checker couldn't reach the AI service" | Wrong API key, project ID or endpoint (the real HTTP status is in the server log) | Copy all three again from Studio → Settings |
+| "You've run a lot of checks in a short time" | The per-visitor limit was reached | Wait, or raise `CHECKS_PER_10_MIN` |
 | Many criteria show "Unverified" | Model paraphrased instead of quoting | Use a stronger model on the `Check Rubric` node; the prompt already asks for exact quotes |
 | Every criterion "Not assessed" | Response mapping changed, or the model returned other IDs | Keep the output mapping from `flows/rubric-check.ts`; the app's `unwrap()` parses JSON strings |
