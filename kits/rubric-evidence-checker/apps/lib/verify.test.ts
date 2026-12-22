@@ -227,3 +227,29 @@ test("neighbouring sentences and rejected quotes aren't flagged as shared", () =
   );
   assert.deepEqual(report.shared, []);
 });
+
+test("what a paste adds doesn't hide a real sentence", () => {
+  const found = (text: string, quote: string) => {
+    const m = findQuote(text, quote);
+    return m.found ? text.slice(m.start!, m.end!) : null;
+  };
+  // a word split by a PDF, with and without a hyphen of its own
+  assert.equal(found("We docu-\nmented every single test.", "We documented every single test"), "We docu-\nmented every single test");
+  assert.equal(found("It was a well-\nknown problem for us.", "a well-known problem for us"), "a well-\nknown problem for us");
+  assert.equal(found("We tested **every single build** on _two phones_.", "We tested every single build on two phones"), "We tested **every single build** on _two phones");
+  assert.equal(found("We did this:\n- wrote the tests first\n- ran them every day", "wrote the tests first ran them every day"), "wrote the tests first\n- ran them every day");
+});
+
+test("reading past paste marks never changes the words", () => {
+  assert.equal(findQuote("We docu-\nmented every single test.", "We documented every test").found, false);
+  assert.equal(findQuote("The area is 2*3 metres in total.", "The area is 23 metres in total").found, false);
+  assert.equal(findQuote("We met pre-\nviously, not today.", "We met pre viously").found, false);
+  assert.equal(findQuote("It rose by\n12. Then it fell again.", "It rose by Then it fell").found, false);
+  // bullets and split words don't count towards the minimum length
+  const report = checkResults(
+    [{ id: "C1", criterion: "c", marks: null }],
+    [{ criterion_id: "C1", status: "met", evidence_quote: "docu-\nmented\n- tests\n- daily" }],
+    "We docu-\nmented\n- tests\n- daily\n",
+  );
+  assert.equal(report.results[0].status, "unverified");
+});

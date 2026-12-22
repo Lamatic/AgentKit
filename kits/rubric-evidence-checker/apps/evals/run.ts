@@ -9,8 +9,24 @@ import { CASES } from "./cases.ts";
 const flowId = process.env.RUBRIC_CHECK_FLOW_ID;
 if (!flowId) throw new Error("RUBRIC_CHECK_FLOW_ID is not set in apps/.env.local.");
 
+const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
+
+// free model tiers allow a few calls a minute, so go slowly and try again if one is refused
+async function callFlow(payload: Record<string, string>): Promise<Record<string, unknown>> {
+  for (let attempt = 1; ; attempt++) {
+    await wait(4);
+    try {
+      return await executeFlow(flowId!, payload);
+    } catch (err) {
+      if (attempt === 3) throw err;
+      console.log(`  call failed, trying again in ${attempt * 30} seconds`);
+      await wait(attempt * 30);
+    }
+  }
+}
+
 async function check(criteria: Criterion[], brief: string, draft: string): Promise<CheckReport> {
-  const raw = await executeFlow(flowId!, { brief, criteria: JSON.stringify(criteria), draft });
+  const raw = await callFlow({ brief, criteria: JSON.stringify(criteria), draft });
   return checkResults(criteria, unwrap(raw.results), draft);
 }
 

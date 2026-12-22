@@ -1,6 +1,6 @@
 # Rubric Evidence Checker
 
-Paste your assignment rubric and your draft, and see which criteria you've actually covered before you submit. Every criterion comes back as **met**, **partial** or **missing**, along with the exact line from your draft that proves it. That line is then checked against your draft in code, so the tool can't just say "looks good" without showing you where.
+Paste your assignment rubric and your draft, and see which criteria you've actually covered before you submit. Every criterion comes back as **met**, **partial** or **missing**, along with the exact line from your draft that proves it. That line is then checked against your draft in code, so the tool can't just say "looks good" without showing you where. Then you can **pull a line** out and check again, to see whether that criterion really rests on one sentence.
 
 **Live demo:** [rubric-evidence-checker.vercel.app](https://rubric-evidence-checker.vercel.app). Click **Try an example**, then **Check my draft**.
 
@@ -18,7 +18,7 @@ I split the work so the LLM only does the part it's good at, and plain code does
 
 1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%" and "| 10".
 2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt and constitution don't let it write any part of the assignment.
-3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing.
+3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
 
 5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes that whole sentence out of the draft, runs the same check again, and tells you if the criterion **rests on that one line**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
@@ -32,6 +32,8 @@ The screenshot shows what happens when the model gets it wrong. It's the built-i
 When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%.
 
 If two criteria lean on the same sentence, the app says so and shows how many marks are riding on it. It doesn't take marks away, because one sentence can fairly support two criteria, but a marker may want separate evidence.
+
+**Try to fool it**, at the bottom of the page, lets you play the AI: type any line as "evidence" for the example draft and see if the check accepts it. It's the same code as a real check with no AI call, so it works before you've set up any keys.
 
 ## Why I built it this way
 

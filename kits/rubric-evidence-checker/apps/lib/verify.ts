@@ -118,6 +118,23 @@ export function normalizeWithMap(text: string): { norm: string; map: number[]; e
   return { norm, map, ends };
 }
 
+const BLANK = "\u200b"; // zero width, so the matcher skips it but every position stays the same
+const blank = (s: string) => BLANK.repeat(s.length);
+
+/**
+ * Blanks out things a paste adds that aren't part of the words: **bold** and _italic_ marks, bullets,
+ * and the line break in a word a PDF split ("docu-\nmented"). A split word might have had a real
+ * hyphen ("well-\nknown"), so the caller can ask for either reading.
+ */
+function withoutPasteMarks(text: string, keepHyphen: boolean): string {
+  return text
+    .replace(/^[ \t]*[-*•▪◦‣·][ \t]+/gmu, blank)
+    .replace(/[•▪◦‣]/g, blank)
+    .replace(/\*\*|__/g, blank)
+    .replace(/(?<![\p{L}\p{N}])[*_](?=\S)|(?<=\S)[*_](?![\p{L}\p{N}])/gu, blank)
+    .replace(/(?<=\p{L})-[ \t]*\r?\n[ \t]*(?=\p{Ll})/gu, (m) => (keepHyphen ? "-" + blank(m.slice(1)) : blank(m)));
+}
+
 // quote marks / punctuation the model sometimes adds around a copied passage
 const WRAPPERS = /^["'`\s]+|["'`\s]+$/g;
 const TRAILING_PUNCT = /[.,;:!?]+$/;
@@ -161,6 +178,17 @@ function wholeWords(hay: string, at: number, needle: string): boolean {
 }
 
 export function findQuote(draft: string, quote: string): QuoteMatch {
+  const exact = findIn(draft, quote);
+  if (exact.found) return exact;
+  // only when the plain text doesn't match: the same words, read without what the paste added
+  for (const keepHyphen of [false, true]) {
+    const m = findIn(withoutPasteMarks(draft, keepHyphen), withoutPasteMarks(quote, keepHyphen));
+    if (m.found) return m;
+  }
+  return exact;
+}
+
+function findIn(draft: string, quote: string): QuoteMatch {
   const none: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
   const cleaned = cleanQuote(quote);
   if (!cleaned) return none;
@@ -196,7 +224,7 @@ export function toModelStatus(value: unknown): ModelStatus | null {
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const wordCount = (s: string) => (s.match(/\S+/g) ?? []).length;
+const wordCount = (s: string) => (withoutPasteMarks(s, false).replaceAll(BLANK, "").match(/\S+/g) ?? []).length;
 
 export function checkResults(criteria: Criterion[], raw: unknown, draft: string): CheckReport {
   const issues: string[] = [];

@@ -1,4 +1,5 @@
 import { Checker } from "@/components/checker";
+import { FoolIt } from "@/components/fool-it";
 import { ThemeSwitch } from "@/components/theme-switch";
 
 export default function Page() {
@@ -22,6 +23,7 @@ export default function Page() {
         </section>
 
         <Checker />
+        <FoolIt />
       </main>
 
       <footer className="mt-16 border-t border-line pt-5 text-sm text-ink-soft">
