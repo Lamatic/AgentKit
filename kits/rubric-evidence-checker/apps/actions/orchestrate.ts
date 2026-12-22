@@ -1,6 +1,6 @@
 "use server";
 
-import { executeFlow, unwrap, UserFacingError } from "@/lib/lamatic-client";
+import { executeFlow, FLOW_ENV_KEY, unwrap, UserFacingError } from "@/lib/lamatic-client";
 import { countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckedResult, type CheckReport } from "@/lib/verify";
@@ -84,8 +84,8 @@ async function runFlow({ criteria, brief, draft }: Ready): Promise<Answer | Fail
 /** Calls the flow once. Every call goes through here, so every call counts against the limits. */
 async function callFlow(payload: Payload): Promise<Answer | Failed> {
   // checked before the limit, so a missing setting doesn't use up anyone's checks
-  const flowId = process.env.RUBRIC_CHECK_FLOW_ID;
-  if (!flowId) return { ok: false, error: "RUBRIC_CHECK_FLOW_ID is not set in apps/.env.local." };
+  const flowId = process.env[FLOW_ENV_KEY];
+  if (!flowId) return { ok: false, error: `${FLOW_ENV_KEY} is not set in apps/.env.local.` };
 
   const h = await headers();
   const limited = rateLimit(clientKey(h.get("x-forwarded-for"), h.get("x-real-ip")));
@@ -123,6 +123,9 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
 
   // check every quote is really in the draft, then work out coverage
   const report = checkResults(criteria, unwrap(raw.results), draft);
+  if (report.coverage.percent === null) {
+    return { ok: false, error: "The AI's answer came back broken, so nothing was marked. Run the check again." };
+  }
   const summary = unwrap<unknown>(raw.summary);
   const priorities = unwrap<unknown>(raw.top_priorities);
 

@@ -1,5 +1,9 @@
+import { fileURLToPath } from "node:url";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // lib/lamatic-client.ts reads ../lamatic.config.ts, which is one folder above the app
+  turbopack: { root: fileURLToPath(new URL("..", import.meta.url)) },
   images: { unoptimized: true },
   poweredByHeader: false,
   async headers() {

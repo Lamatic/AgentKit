@@ -1,13 +1,13 @@
 /** Runs the cases through the real deployed flow: `npm run eval`. Twenty-six calls on your Lamatic credentials. */
 
-import { executeFlow, unwrap } from "../lib/lamatic-client.ts";
+import { executeFlow, FLOW_ENV_KEY, unwrap } from "../lib/lamatic-client.ts";
 import { judgePull, onOriginal, removeLine } from "../lib/pull.ts";
 import { parseRubric, type Criterion } from "../lib/rubric.ts";
 import { checkResults, type CheckReport } from "../lib/verify.ts";
 import { CASES } from "./cases.ts";
 
-const flowId = process.env.RUBRIC_CHECK_FLOW_ID;
-if (!flowId) throw new Error("RUBRIC_CHECK_FLOW_ID is not set in apps/.env.local.");
+const flowId = process.env[FLOW_ENV_KEY];
+if (!flowId) throw new Error(`${FLOW_ENV_KEY} is not set in apps/.env.local.`);
 
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
 
