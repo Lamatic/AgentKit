@@ -294,7 +294,7 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
       const missing: CheckedResult = { ...base, modelStatus, status: "missing", quote: "", match: noMatch, reasoning, nextStep, note: null };
       // held to the same test as evidence: a made-up "closest line" is dropped
       const closest = text(r.closest_quote);
-      const near = findQuote(draft, closest);
+      const near = findQuote(index, closest);
       if (near.found && wordCount(draft.slice(near.start!, near.end!)) >= MIN_QUOTE_WORDS) {
         missing.closest = { quote: closest, paragraph: near.paragraph! };
       }
