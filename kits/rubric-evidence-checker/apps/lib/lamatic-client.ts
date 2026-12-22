@@ -15,6 +15,11 @@ const TIMEOUT_MS = 120_000;
 /** The env var that holds the flow's ID, as declared in lamatic.config.ts. */
 export const FLOW_ENV_KEY = config.steps[0].envKey;
 
+/** The first setting that's missing, or null if the flow can be called. */
+export function missingSetting(): string | null {
+  return ["LAMATIC_API_URL", "LAMATIC_PROJECT_ID", "LAMATIC_API_KEY", FLOW_ENV_KEY].find((k) => !process.env[k]) ?? null;
+}
+
 function client(): Lamatic {
   const endpoint = process.env.LAMATIC_API_URL;
   const projectId = process.env.LAMATIC_PROJECT_ID;

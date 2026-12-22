@@ -1,6 +1,6 @@
 "use server";
 
-import { executeFlow, FLOW_ENV_KEY, unwrap, UserFacingError } from "@/lib/lamatic-client";
+import { executeFlow, FLOW_ENV_KEY, missingSetting, unwrap, UserFacingError } from "@/lib/lamatic-client";
 import { countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckedResult, type CheckReport } from "@/lib/verify";
@@ -84,8 +84,8 @@ async function runFlow({ criteria, brief, draft }: Ready): Promise<Answer | Fail
 /** Calls the flow once. Every call goes through here, so every call counts against the limits. */
 async function callFlow(payload: Payload): Promise<Answer | Failed> {
   // checked before the limit, so a missing setting doesn't use up anyone's checks
-  const flowId = process.env[FLOW_ENV_KEY];
-  if (!flowId) return { ok: false, error: `${FLOW_ENV_KEY} is not set in apps/.env.local.` };
+  const missing = missingSetting();
+  if (missing) return { ok: false, error: `${missing} is not set in apps/.env.local.` };
 
   const h = await headers();
   const limited = rateLimit(clientKey(h.get("x-forwarded-for"), h.get("x-real-ip")));
@@ -100,7 +100,7 @@ async function callFlow(payload: Payload): Promise<Answer | Failed> {
   }
 
   try {
-    return { ok: true, raw: await executeFlow(flowId, payload), savedOn: null };
+    return { ok: true, raw: await executeFlow(process.env[FLOW_ENV_KEY]!, payload), savedOn: null };
   } catch (err) {
     // only messages written for students reach the browser, the rest stays in the server log
     console.error("rubric-check failed:", err instanceof Error ? err.message.slice(0, 300) : "unknown error");

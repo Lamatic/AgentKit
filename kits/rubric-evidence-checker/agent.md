@@ -85,7 +85,7 @@ Single flow. The app parses and validates the rubric and draft before calling it
 |---|---|---|
 | "No criteria found" | Rubric pasted as one paragraph or only headings | Put each criterion on its own line |
 | "Found more than 25 criteria" | Full descriptor grid pasted | Paste only the criterion names |
-| "RUBRIC_CHECK_FLOW_ID is not set" | Missing env var | Add it to `apps/.env.local` and restart |
+| "... is not set in apps/.env.local" | Missing env var | Add it to `apps/.env.local` and restart |
 | "The checker couldn't reach the AI service" | Wrong API key, project ID or endpoint (the real HTTP status is in the server log) | Copy all three again from Studio → Settings |
 | "You've run a lot of checks in a short time" | The per-visitor limit was reached | Wait, or raise `CHECKS_PER_10_MIN` |
 | Many criteria show "Unverified" | Model paraphrased instead of quoting | Use a stronger model on the `Check Rubric` node; the prompt already asks for exact quotes |
