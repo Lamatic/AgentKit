@@ -1,6 +1,9 @@
 /**
- * Ten short drafts with answers I decided before running anything. The last five are traps:
- * promises, denials, evidence without the rubric's words, another language, and a messy PDF paste. Each one is written so the
+ * Thirteen short drafts with answers I decided before running anything. Drafts 6 to 10 are traps:
+ * promises, denials, evidence without the rubric's words, another language, and a messy PDF paste.
+ *
+ * The last three were added after the first ten had run, because no pull had come back as "holds".
+ * They each have two full pieces of evidence in different paragraphs. Each one is written so the
  * right verdict isn't a matter of taste: a point is either clearly there, clearly half there, or absent.
  */
 
@@ -178,5 +181,48 @@ searcher were not over-represented.
 sheet and checked twice for typing mistakes.`,
     expected: { C1: "met", C2: "met", C3: "missing" },
     pull: { id: "C1", expected: "rests" },
+  },
+  {
+    name: "Essay with two separate studies",
+    brief: "Explain why teenagers need more sleep.",
+    rubric: `1. Cites at least one published study with its author and year (20 marks)
+2. Says what schools could change (20 marks)`,
+    draft: `Teenagers are not lazy, they are short of sleep. Carskadon (2011) found that the body clock moves later during the teenage years, so an early night is hard for them.
+
+Schools could start an hour later. That one change would give pupils more rest without asking parents to do anything.
+
+Grades may improve too. Dunster (2018) followed pupils in Seattle after the start time moved and reported that they slept longer and got better marks.`,
+    expected: { C1: "met", C2: "met" },
+    pull: { id: "C1", expected: "holds" },
+  },
+  {
+    name: "Lab report with two sources of error",
+    brief: "Write up an experiment that measures the boiling point of salt water.",
+    rubric: `1. Reports the boiling point with its unit (20 marks)
+2. Names at least one source of error (20 marks)`,
+    draft: `The salt water boiled at 102.4 degrees Celsius.
+
+One source of error was the thermometer, which can only be read to the nearest half degree.
+
+I stirred the water every thirty seconds and used the same beaker each time.
+
+Another source of error was that some water evaporated during heating, which made the solution saltier than I had planned.`,
+    expected: { C1: "met", C2: "met" },
+    pull: { id: "C2", expected: "holds" },
+  },
+  {
+    name: "Argument with a statistic in two places",
+    brief: "Should the city build more cycle lanes? Argue for one side.",
+    rubric: `1. States a clear position (10 marks)
+2. Supports the position with at least one figure or statistic (20 marks)`,
+    draft: `The city should build more cycle lanes, starting with the road to the station.
+
+Lanes save lives. After the lane on Mill Road opened, crashes that hurt cyclists fell from 31 a year to 12.
+
+Drivers worry about losing space, but most of the lane would replace parking that is empty in the daytime.
+
+People also want to ride. In the council's own survey, 58 per cent of residents said they would cycle to work if there was a protected lane.`,
+    expected: { C1: "met", C2: "met" },
+    pull: { id: "C2", expected: "holds" },
   },
 ];

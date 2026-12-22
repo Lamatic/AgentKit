@@ -226,7 +226,8 @@ export function findQuote(draft: string | DraftIndex, quote: string): QuoteMatch
 
 export function toModelStatus(value: unknown): ModelStatus | null {
   if (typeof value !== "string") return null;
-  const s = value.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  // now and then the model's JSON leaks into the value ("met},{criterion_id:"), so stop at the first bracket
+  const s = value.split(/[{}[\]]/)[0].trim().toLowerCase().replace(/[\s_-]+/g, " ");
   if (s === "met" || s === "fully met" || s === "meets") return "met";
   if (s === "partial" || s === "partially met" || s === "partly met") return "partial";
   if (s === "missing" || s === "not met" || s === "unmet" || s === "absent") return "missing";

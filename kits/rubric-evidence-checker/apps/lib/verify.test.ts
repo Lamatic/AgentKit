@@ -54,6 +54,11 @@ test("status words are normalised", () => {
   assert.equal(toModelStatus("partially_met"), "partial");
   assert.equal(toModelStatus("Not met"), "missing");
   assert.equal(toModelStatus("great"), null);
+  // seen in a real run on a Hindi draft
+  assert.equal(toModelStatus("met},{criterion_id:"), "met");
+  assert.equal(toModelStatus("missing}],summary:"), "missing");
+  assert.equal(toModelStatus("met, but only partly"), null);
+  assert.equal(toModelStatus("{met"), null);
   assert.equal(toModelStatus(3), null);
 });
 
