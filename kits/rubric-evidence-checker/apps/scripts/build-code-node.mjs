@@ -1,9 +1,9 @@
-// Writes ../scripts/rubric-check_code-node-210_code.ts from lib/verify.ts: `npm run build:code-node`.
+// Writes ../scripts/rubric-check_code-node-230_code.ts from lib/verify.ts: `npm run build:code-node`.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-export const TARGET = fileURLToPath(new URL("../../scripts/rubric-check_code-node-210_code.ts", import.meta.url));
+export const TARGET = fileURLToPath(new URL("../../scripts/rubric-check_code-node-230_code.ts", import.meta.url));
 // Studio refuses a Code step much over 10,000 characters
 const LIMIT = 9_500;
 

@@ -19,7 +19,7 @@
  * | `draft` | The student's draft text |
  *
  * ## Outputs (API Response)
- * `summary` (string), `results[] { criterion_id, status, evidence_quote, closest_quote, reasoning, next_step }`,
+ * `summary` (string), `results[] { criterion_id, status, evidence_quote, reasoning, next_step }`,
  * `top_priorities[]` (strings), `verified[]` and `coverage` (after the quote check). `status` is one of
  * `met`, `partial`, `missing`; in `verified` it can also be `unverified` or `not_assessed`.
  *
@@ -28,7 +28,7 @@
  * 2. `Check Rubric` (`InstructorLLMNode_178`) makes one structured-output LLM call using
  *    `@prompts/rubric-check_instructor-llmnode-178_system_0.md` and
  *    `@prompts/rubric-check_instructor-llmnode-178_user_1.md`, constrained by the JSON schema.
- * 3. `Verify Quotes` (`codeNode_210`) checks every quote against the draft in code and works out coverage.
+ * 3. `Verify Quotes` (`codeNode_230`) checks every quote against the draft in code and works out coverage.
  *    The script is generated from `apps/lib/verify.ts`.
  * 4. `API Response` (`graphqlResponseNode`) maps each schema field to the response.
  *
@@ -84,7 +84,7 @@ export const references = {
     "rubric_check_instructor_llmnode_178_user_1": "@prompts/rubric-check_instructor-llmnode-178_user_1.md"
   },
   "scripts": {
-    "rubric_check_code_node_210_code": "@scripts/rubric-check_code-node-210_code.ts"
+    "rubric_check_code_node_230_code": "@scripts/rubric-check_code-node-230_code.ts"
   },
   "modelConfigs": {
     "rubric_check_instructor_llmnode_178_generative_model_name": "@model-configs/rubric-check_instructor-llmnode-178_generative-model-name.ts"
@@ -122,7 +122,7 @@ export const nodes = [
       "nodeId": "InstructorLLMNode",
       "values": {
         "tools": [],
-        "schema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"summary\": {\n      \"type\": \"string\",\n      \"required\": true\n    },\n    \"results\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"criterion_id\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"status\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"evidence_quote\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"closest_quote\": {\n              \"type\": \"string\",\n              \"required\": true\n            },\n            \"reasoning\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"next_step\": {\n            \"type\": \"string\",\n            \"required\": true\n          }\n        },\n        \"additionalProperties\": true\n      }\n    },\n    \"top_priorities\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}",
+        "schema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"summary\": {\n      \"type\": \"string\",\n      \"required\": true\n    },\n    \"results\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"criterion_id\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"status\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"evidence_quote\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"reasoning\": {\n            \"type\": \"string\",\n            \"required\": true\n          },\n          \"next_step\": {\n            \"type\": \"string\",\n            \"required\": true\n          }\n        },\n        \"additionalProperties\": true\n      }\n    },\n    \"top_priorities\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}",
         "prompts": [
           {
             "id": "187c2f4b-c23d-4545-abef-73dc897d6b7b",
@@ -144,7 +144,7 @@ export const nodes = [
     }
   },
   {
-    "id": "codeNode_210",
+    "id": "codeNode_230",
     "type": "dynamicNode",
     "position": {
       "x": 0,
@@ -153,7 +153,7 @@ export const nodes = [
     "data": {
       "nodeId": "codeNode",
       "values": {
-        "code": "@scripts/rubric-check_code-node-210_code.ts",
+        "code": "@scripts/rubric-check_code-node-230_code.ts",
         "nodeName": "Verify Quotes"
       }
     }
@@ -174,7 +174,7 @@ export const nodes = [
         "nodeName": "API Response",
         "webhookUrl": "",
         "retry_delay": "0",
-        "outputMapping": "{\n  \"summary\": \"{{InstructorLLMNode_178.output.summary}}\",\n  \"results\": \"{{InstructorLLMNode_178.output.results}}\",\n  \"top_priorities\": \"{{InstructorLLMNode_178.output.top_priorities}}\",\n  \"verified\": \"{{codeNode_210.output.results}}\",\n  \"coverage\": \"{{codeNode_210.output.coverage}}\"\n}"
+        "outputMapping": "{\n  \"summary\": \"{{InstructorLLMNode_178.output.summary}}\",\n  \"results\": \"{{InstructorLLMNode_178.output.results}}\",\n  \"top_priorities\": \"{{InstructorLLMNode_178.output.top_priorities}}\",\n  \"verified\": \"{{codeNode_230.output.results}}\",\n  \"coverage\": \"{{codeNode_230.output.coverage}}\"\n}"
       }
     }
   }
@@ -190,16 +190,16 @@ export const edges = [
     "type": "defaultEdge"
   },
   {
-    "id": "InstructorLLMNode_178-codeNode_210",
+    "id": "InstructorLLMNode_178-codeNode_230",
     "source": "InstructorLLMNode_178",
-    "target": "codeNode_210",
+    "target": "codeNode_230",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"
   },
   {
-    "id": "codeNode_210-responseNode_triggerNode_1",
-    "source": "codeNode_210",
+    "id": "codeNode_230-responseNode_triggerNode_1",
+    "source": "codeNode_230",
     "target": "responseNode_triggerNode_1",
     "sourceHandle": "bottom",
     "targetHandle": "top",

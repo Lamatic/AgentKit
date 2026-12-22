@@ -15,7 +15,6 @@ export type RawResult = {
   criterion_id?: unknown;
   status?: unknown;
   evidence_quote?: unknown;
-  closest_quote?: unknown;
   reasoning?: unknown;
   next_step?: unknown;
 };
@@ -292,11 +291,11 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
     }
     if (modelStatus === "missing") {
       const missing: CheckedResult = { ...base, modelStatus, status: "missing", quote: "", match: noMatch, reasoning, nextStep, note: null };
-      // held to the same test as evidence: a made-up "closest line" is dropped
-      const closest = text(r.closest_quote);
-      const near = findQuote(index, closest);
+      // for a missing criterion the quote is only the nearest line. It earns nothing, and it's held to
+      // the same test as evidence: a made-up one is dropped
+      const near = findQuote(index, quote);
       if (near.found && wordCount(draft.slice(near.start!, near.end!)) >= MIN_QUOTE_WORDS) {
-        missing.closest = { quote: closest, paragraph: near.paragraph! };
+        missing.closest = { quote, paragraph: near.paragraph! };
       }
       return missing;
     }

@@ -20,8 +20,8 @@ After a check, the student knows which criteria are met, partly met or missing, 
 
 - What it does
   1. `API Request` (`graphqlNode`) receives the brief, criteria and draft.
-  2. `Check Rubric` (`InstructorLLMNode_178`) uses `prompts/rubric-check_instructor-llmnode-178_system_0.md` and `prompts/rubric-check_instructor-llmnode-178_user_1.md` with a strict JSON schema. For each criterion it returns a status, a 5–40 word verbatim quote from the draft (empty when missing), the closest line when a criterion is missing, a short reason and one next step. It treats all inputs as data and never writes assignment text.
-  3. `Verify Quotes` (`codeNode_210`) checks every quote against the draft and works out coverage, with no model call. Its script is generated from `apps/lib/verify.ts`.
+  2. `Check Rubric` (`InstructorLLMNode_178`) uses `prompts/rubric-check_instructor-llmnode-178_system_0.md` and `prompts/rubric-check_instructor-llmnode-178_user_1.md` with a strict JSON schema. For each criterion it returns a status, a 5–40 word verbatim quote from the draft, or for a missing criterion the nearest line, a short reason and one next step. It treats all inputs as data and never writes assignment text.
+  3. `Verify Quotes` (`codeNode_230`) checks every quote against the draft and works out coverage, with no model call. Its script is generated from `apps/lib/verify.ts`.
   4. `API Response` (`graphqlResponseNode`) maps `summary`, `results`, `top_priorities`, `verified` and `coverage` to the response.
 
 - When to use this flow
@@ -30,7 +30,7 @@ After a check, the student knows which criteria are met, partly met or missing, 
 
 - Output
   - `summary` (string): two or three sentences on readiness against the rubric.
-  - `results` (array of `{ criterion_id, status, evidence_quote, closest_quote, reasoning, next_step }`), `status` ∈ `met | partial | missing`.
+  - `results` (array of `{ criterion_id, status, evidence_quote, reasoning, next_step }`), `status` ∈ `met | partial | missing`.
   - `top_priorities` (string[]): up to three actions, highest-mark gaps first.
   - `verified` (array) and `coverage` (object): the same results after the quote check, for callers that don't use the app.
 

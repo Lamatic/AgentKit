@@ -30,7 +30,7 @@ test("the flow's Code step gives the same report as the app", () => {
   const answers: unknown[] = [
     [{ criterion_id: "C3", status: "met", evidence_quote: real }],
     [{ criterion_id: "C4", status: "met", evidence_quote: "As Tuckman's model suggests, we stormed" }],
-    [{ criterion_id: "C4", status: "missing", evidence_quote: "", closest_quote: real }],
+    [{ criterion_id: "C4", status: "missing", evidence_quote: real }],
     [{ criterion_id: "C1", status: "met", evidence_quote: real }, { criterion_id: "C1", status: "missing" }],
     [{ criterion_id: "C1", status: "met", evidence_quote: real }, { criterion_id: "C3", status: "partial", evidence_quote: real }],
     [null, "junk", { criterion_id: "C99" }],

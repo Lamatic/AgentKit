@@ -255,8 +255,8 @@ test("reading past paste marks never changes the words", () => {
 });
 
 test("a missing criterion shows the closest line, only if it's real, and still earns nothing", () => {
-  const check = (closest_quote?: unknown) =>
-    checkResults([criteria[0]], [{ criterion_id: "C1", status: "missing", evidence_quote: "", closest_quote }], draft);
+  const check = (evidence_quote?: unknown) =>
+    checkResults([criteria[0]], [{ criterion_id: "C1", status: "missing", evidence_quote }], draft);
   const real = check("I learned that I should speak up earlier");
   assert.deepEqual(real.results[0].closest, { quote: "I learned that I should speak up earlier", paragraph: 3 });
   assert.equal(real.results[0].status, "missing");
