@@ -18,12 +18,26 @@ export function Checker() {
   const [checked, setChecked] = useState<{ input: CheckInput; run: number } | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // what "Try an example" replaced, so nobody loses the text they pasted
+  const [replaced, setReplaced] = useState<CheckInput | null>(null);
+
   const words = countWords(draft);
 
   function loadSample() {
+    const own = [rubric, brief, draft].some((s) => s.trim()) && draft !== SAMPLE_DRAFT;
+    if (own) setReplaced({ rubric, brief, draft });
     setRubric(SAMPLE_RUBRIC);
     setBrief(SAMPLE_BRIEF);
     setDraft(SAMPLE_DRAFT);
+    setOutcome(null);
+  }
+
+  function putBack() {
+    if (!replaced) return;
+    setRubric(replaced.rubric);
+    setBrief(replaced.brief);
+    setDraft(replaced.draft);
+    setReplaced(null);
     setOutcome(null);
   }
 
@@ -107,7 +121,17 @@ export function Checker() {
           >
             Try an example
           </button>
-          <span className="text-sm text-ink-soft">Your text is sent to the Lamatic flow for this check only.</span>
+          {replaced && (
+            <button
+              type="button"
+              onClick={putBack}
+              disabled={pending}
+              className="min-h-11 rounded-md px-2 font-medium text-ink underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink disabled:cursor-wait disabled:opacity-50"
+            >
+              Bring back my text
+            </button>
+          )}
+          <span className="text-sm text-ink-soft">Each check and each pull sends your text to Lamatic and the AI model it uses.</span>
         </div>
       </form>
 

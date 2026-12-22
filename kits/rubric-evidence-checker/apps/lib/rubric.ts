@@ -35,9 +35,16 @@ const MARKS_TRAILING_NUMBER = /(?:[([]\s*(\d{1,3}(?:\.\d+)?)\s*[)\]]|(?:\s[-–�
 
 const TRAILING_SEPARATORS = /[\s\-–—|:,;]+$/;
 
+// a title or table header on its own line: "Rubric", "Marking criteria", "Criterion | Marks"
+const TITLE =
+  /^(?:(?:(?:assessment|marking|grading|assignment)\s+)?(?:rubric|criteria|criterion|scheme)|marks?|points?|weight(?:ing|age)?|max(?:imum)?(?:\s+marks?)?|[\s|:])+$/i;
+// "Total", "Total (30 marks)", "Total marks: 30", "Total | 30". It adds up the others, it isn't one
+const TOTAL = /^(?:grand\s+|overall\s+)?total(?:\s+(?:marks?|points?|score))?[\s:=|(\[–—-]*\d*(?:\.\d+)?\s*(?:\/\s*\d+)?\s*(?:marks?|pts?\.?|points?|%)?[\s)\]]*$/i;
+
 function isHeading(line: string): boolean {
-  // short lines ending with ":" are headings ("Rubric:", "Criteria:"), skip them
-  return line.endsWith(":") && line.length <= 40 && !/\d/.test(line);
+  if (line.length > 40) return false;
+  // "Rubric:", "Section A:"
+  return (line.endsWith(":") && !/\d/.test(line)) || TITLE.test(line) || TOTAL.test(line);
 }
 
 function extractMarks(line: string): { text: string; marks: number | null } {
@@ -72,9 +79,11 @@ export function parseRubric(raw: string): ParseResult {
   const seen = new Map<string, number | null>();
 
   for (const rawLine of raw.split(/\r?\n/)) {
-    let line = rawLine.trim();
-    if (!line || isHeading(line)) continue;
+    // the outer pipes of a pasted table row, and the "|---|---|" under its header
+    let line = rawLine.trim().replace(/^\|\s*|\s*\|$/g, "");
+    if (!line || /^[\s|:-]+$/.test(line)) continue;
     line = line.replace(LIST_MARKER, "").trim();
+    if (isHeading(line)) continue;
     const { text, marks } = extractMarks(line);
     if (text.length < 3) continue;
 

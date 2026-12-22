@@ -1,10 +1,12 @@
 # Rubric Evidence Checker
 
-Paste your assignment rubric and your draft, and see which criteria you've actually covered before you submit. Every criterion comes back as **met**, **partial** or **missing**, along with the exact line from your draft that proves it. That line is then checked against your draft in code, so the tool can't just say "looks good" without showing you where. Then you can **pull a line** out and check again, to see whether that criterion really rests on one sentence.
+Paste your assignment rubric and your draft, and see which criteria you've actually covered before you submit. Every criterion comes back as **met**, **partial** or **missing**, along with the exact line from your draft that proves it. That line is then checked against your draft in code, so the tool can't just say "looks good" without showing you where. Then you can **pull a line** out and check again, to see whether that criterion rests on it alone.
 
 **Live demo:** [rubric-evidence-checker.vercel.app](https://rubric-evidence-checker.vercel.app). Click **Try an example**, then **Check my draft**.
 
 ![Results for the example draft: 70% coverage, one criterion flagged as unverified](assets/screenshot.png)
+
+*The wrong answer for C4 in this picture was made by hand, to show the check catching it. On the live demo the AI marks C4 as missing, which is right.*
 
 ## The problem
 
@@ -17,10 +19,10 @@ Asking a chatbot "does my essay meet this rubric?" doesn't really fix it. It usu
 I split the work so the LLM only does the part it's good at, and plain code does the rest.
 
 1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%" and "| 10".
-2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt and constitution don't let it write any part of the assignment.
-3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing. The same check also runs inside the Lamatic flow as a Code step, so anyone calling the flow without this app gets checked quotes too.
+2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt tells it not to write any part of the assignment.
+3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. A quote can't be cut inside a word or number either, because "the team can" isn't what "the team can't finish" says. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing. The same check also runs inside the Lamatic flow as a Code step, so anyone calling the flow without this app gets checked quotes too.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
-5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes that whole sentence out of the draft, runs the same check again, and tells you if the criterion **rests on that one line**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
+5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes every sentence the quote touches out of the draft, runs the same check again, and tells you how many sentences went and if the criterion **rests on them alone**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
 
 ## What you get
 
@@ -47,14 +49,16 @@ I didn't invent the test, I turned it into something a student can click. Resear
 - **Coverage, not a grade.** It tells you how much of the rubric your draft clearly addresses. It doesn't predict marks, because judging quality is the marker's job.
 - **One flow, kept simple.** One structured call keeps it fast and cheap, and code does the checking. The app checks the answer again itself, so it still works if you leave the Code step out.
 - **The model doesn't get the last word on priorities.** "Fix these first" in `apps/lib/priorities.ts` only lists criteria the checker says still need work. The model's `top_priorities` set the order, and when it writes "C5: be specific" its wording is kept for that criterion. Free text with no criterion ID is dropped, because it can't be tied to a criterion (in testing the model also sent just "C4", "C5"). A criterion whose evidence was rejected says "check this one yourself" instead of reusing the advice the model wrote for its rejected verdict.
-- **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed. And if the checker overrules any of the AI's verdicts, the AI's overall summary is hidden, because it was written before the check and could still say the draft is ready.
+- **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed, and the page says the score is incomplete. If nothing in the AI's answer is usable there's no score at all, because 0% would look like a verdict. And if the checker overrules any of the AI's verdicts, the AI's overall summary is hidden, because it was written before the check and could still say the draft is ready.
 
 ## Limitations
 
 - Quote matching is strict on wording. If the model quotes a sentence with a small change (like fixing a typo), it won't match and that criterion shows as unverified. I'd rather it under-credit than over-credit a student.
+- A real quote can still be out of context. "We used a control group" is really in "It is not true that we used a control group". That's why the quote is highlighted inside your draft: read the sentence around it.
 - A real quote proves the criterion is *addressed*, not that it's done *well*. Met vs partial is still the model's call, so the reason is shown next to each one.
 - Pulling a line is one more AI answer, and the model can change its mind between runs. Treat the result as a hint about where your draft is thin, not proof.
 - Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note.
+- Words are counted by the spaces between them, so drafts in Chinese, Japanese or Thai won't get credit.
 - Put one criterion per line. Big descriptor grids (a full "excellent / good / poor" table) work better if you paste just the criterion names.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
 - Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
@@ -101,9 +105,13 @@ There's also a small test set in `apps/evals/cases.ts` that runs through your de
 npm run eval
 ```
 
+### 3. Deploy to Vercel
+
+Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence-checker/apps`) and set the same four environment variables.
+
 ## How well it did
 
-I wrote 13 short drafts and their right answers before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each draft once through the deployed flow on 23 December 2026 (Gemini 3.5 Flash Lite), then put the AI's answers through the app's own checking code.
+I wrote 13 short drafts and their right answers before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each draft through the deployed flow on 23 December 2026 (Gemini 3.5 Flash Lite), then put the AI's answers through the app's own checking code. The scores use the first answer for every draft. The one exception is the pull on the Hindi draft, which comes from a rerun, because its first answer was broken and left nothing to pull.
 
 | | Result |
 |---|---|
@@ -115,11 +123,7 @@ I wrote 13 short drafts and their right answers before running them. Some are tr
 - **Pulls are a hint, not proof.** Of the five that didn't match, three were harsher than I expected (I thought the rest of the draft would hold up, the AI said weaker or missing) and two were softer (I expected "rests on this line", the AI gave partial credit to a weak leftover line, one of them wrongly). It never said a criterion "holds" when I expected it not to.
 - **The last three drafts came later.** After ten drafts no pull had said "holds", so I added three with two full pieces of evidence each. All three held, and the app pointed to the second piece.
 
-These are short drafts I wrote myself, run once each, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
-
-### 3. Deploy to Vercel
-
-Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence-checker/apps`) and set the same four environment variables.
+These are short drafts I wrote myself, scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
 
 ## Environment variables
 
@@ -148,15 +152,15 @@ kits/rubric-evidence-checker/
     ├── actions/orchestrate.ts # validate → call the flow → verify
     ├── lib/rubric.ts          # rubric parsing and input limits
     ├── lib/verify.ts          # quote verification and coverage
-    ├── lib/pull.ts            # "Pull this line": remove a sentence and compare the two checks
+    ├── lib/pull.ts            # "Pull this line": remove the sentences and compare the two checks
     ├── lib/sentences.ts       # finds the whole sentence behind a quote
-    ├── lib/saved-run.ts      # the saved real answer for the example
+    ├── lib/saved-run.ts       # the saved real answer for the example
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
     ├── scripts/               # builds the flow's Code step
     ├── evals/                 # 13 drafts with known answers, run with npm run eval
     ├── lib/*.test.ts          # unit tests (node --test)
-    ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
+    ├── lib/lamatic-client.ts  # calls the flow with the Lamatic SDK, on the server only
     ├── app/fonts/             # Fira Sans and Crimson Text, bundled (SIL Open Font License)
     └── components/            # form, marked draft, marking scheme, theme switch
 ```

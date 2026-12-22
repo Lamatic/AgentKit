@@ -15,7 +15,7 @@ After a check, the student knows which criteria are met, partly met or missing, 
 ### rubric-check
 
 - Trigger
-  - Invocation: API call via the `API Request` (`graphqlNode`) trigger, executed by the app's server action through Lamatic's GraphQL `executeWorkflow`.
+  - Invocation: API call via the `API Request` (`graphqlNode`) trigger, executed by the app's server action through the `lamatic` SDK.
   - Input (all strings): `brief` (the assignment task, or "not provided"), `criteria` (JSON string: array of `{ id, criterion, marks }` produced by the app's rubric parser), `draft` (the student's text).
 
 - What it does
@@ -41,7 +41,7 @@ After a check, the student knows which criteria are met, partly met or missing, 
 ### Flow Interaction
 Single flow. The app parses and validates the rubric and draft before calling it, and afterwards verifies each quote against the draft (`met`/`partial` with an unfound or too-short quote → `unverified`), marks criteria with no usable result as `not_assessed`, and computes marks-weighted coverage itself. It also flags criteria whose evidence is the same sentence.
 
-"Pull this line" calls the same flow a second time with one quoted sentence removed from `draft` and everything else unchanged. `apps/lib/pull.ts` compares the two checks: the criterion rests on that line, gets weaker, holds on other evidence, or the answer is unclear.
+"Pull this line" calls the same flow a second time with every sentence the quote touches removed from `draft` and everything else unchanged. `apps/lib/pull.ts` compares the two checks: the criterion rests on that passage alone, gets weaker, holds on other evidence, or the answer is unclear.
 
 ## Guardrails
 - Prohibited tasks
@@ -89,4 +89,4 @@ Single flow. The app parses and validates the rubric and draft before calling it
 | "The checker couldn't reach the AI service" | Wrong API key, project ID or endpoint (the real HTTP status is in the server log) | Copy all three again from Studio → Settings |
 | "You've run a lot of checks in a short time" | The per-visitor limit was reached | Wait, or raise `CHECKS_PER_10_MIN` |
 | Many criteria show "Unverified" | Model paraphrased instead of quoting | Use a stronger model on the `Check Rubric` node; the prompt already asks for exact quotes |
-| Every criterion "Not assessed" | Response mapping changed, or the model returned other IDs | Keep the output mapping from `flows/rubric-check.ts`; the app's `unwrap()` parses JSON strings |
+| "The AI's answer came back broken" on every check | Response mapping changed, or the model returned other IDs | Keep the output mapping from `flows/rubric-check.ts`; the app's `unwrap()` parses JSON strings |

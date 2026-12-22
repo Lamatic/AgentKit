@@ -97,3 +97,25 @@ Explains the method (30 marks)`);
 Explains the method (10 marks)`);
   assert.equal(repeat.length, 1);
 });
+
+test("titles, totals and table borders aren't criteria", () => {
+  const plain = ok(`Rubric
+Clear introduction (10 marks)
+Uses three sources (20 marks)
+Total (30 marks)`);
+  assert.deepEqual(plain.map((x) => [x.criterion, x.marks]), [["Clear introduction", 10], ["Uses three sources", 20]]);
+
+  const table = ok(`| Criterion | Marks |
+|---|---:|
+| Clear introduction | 10 |
+| Uses three sources | 20 |
+| Total | 30 |`);
+  assert.deepEqual(table.map((x) => [x.criterion, x.marks]), [["Clear introduction", 10], ["Uses three sources", 20]]);
+
+  for (const total of ["Total: 30", "Total marks: 30", "TOTAL 30 marks", "Total /30", "Grand total [30]", "Total"]) {
+    assert.equal(ok(`Clear introduction (10 marks)\n${total}`).length, 1, total);
+  }
+  for (const real of ["Total cost is worked out correctly", "Total energy calculation (10 marks)", "Marking criteria are explained", "Criteria for success are listed (5 marks)"]) {
+    assert.equal(ok(real).length, 1, real);
+  }
+});
