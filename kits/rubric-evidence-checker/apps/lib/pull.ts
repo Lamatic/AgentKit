@@ -3,24 +3,23 @@
  * criterion still stands. A real quote only shows the line exists. This shows how much depends on it.
  */
 
-import { sentenceRanges, wholeSentences, type Range } from "./sentences.ts";
-import { findQuote, type CheckedResult, type FinalStatus } from "./verify.ts";
+import { sentenceRanges, type Range } from "./sentences.ts";
+import { findAll, findQuote, indexDraft, type CheckedResult, type FinalStatus } from "./verify.ts";
 
 export type Pulled = { draft: string; removed: Range[] };
 
 /** Removes the whole sentence(s) behind a quote, everywhere they appear. Null if the quote isn't in the draft. */
 export function removeLine(draft: string, quote: string): Pulled | null {
-  const sentences = sentenceRanges(draft);
+  const hits = findAll(indexDraft(draft), quote);
+  if (hits.length === 0) return null;
   const removed: Range[] = [];
-  let from = 0;
-  while (from < draft.length) {
-    const m = findQuote(draft.slice(from), quote);
-    if (m.start === null || m.end === null) break;
-    const line = wholeSentences(sentences, { start: from + m.start, end: from + m.end });
-    removed.push(line);
-    from = line.end;
+  for (const s of sentenceRanges(draft)) {
+    if (!hits.some((h) => s.start < h.end && h.start < s.end)) continue;
+    const last = removed[removed.length - 1];
+    // neighbours with only spaces between them go as one piece
+    if (last && !draft.slice(last.end, s.start).trim() && !draft.slice(last.end, s.start).includes("\n")) last.end = s.end;
+    else removed.push({ ...s });
   }
-  if (removed.length === 0) return null;
 
   let out = "";
   let cursor = 0;
@@ -35,7 +34,8 @@ export function removeLine(draft: string, quote: string): Pulled | null {
 
 /** The second check, with quote positions moved back onto the original draft so they can be shown there. */
 export function onOriginal(results: CheckedResult[], draft: string): CheckedResult[] {
-  return results.map((r) => ({ ...r, match: findQuote(draft, r.quote) }));
+  const index = indexDraft(draft);
+  return results.map((r) => ({ ...r, match: findQuote(index, r.quote) }));
 }
 
 export type PullVerdict = "rests" | "weaker" | "holds" | "unclear";

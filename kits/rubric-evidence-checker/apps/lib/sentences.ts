@@ -13,7 +13,8 @@ export function sentenceRanges(text: string): Range[] {
   for (const { segment, index } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(text)) {
     const last = merged[merged.length - 1];
     if (last) {
-      const before = text.slice(last.start, last.end);
+      // only the end matters, and looking at all of it gets slow when many pieces are joined
+      const before = text.slice(Math.max(last.start, last.end - 200), last.end);
       // text pasted from a PDF has a line break in the middle of sentences
       const wrappedLine = /\n\s*$/.test(before) && !ENDS_SENTENCE.test(before) && /^\p{Ll}/u.test(segment);
       if (!BLANK_LINE.test(before.slice(before.trimEnd().length)) && (ABBREVIATION.test(before) || wrappedLine)) {

@@ -177,41 +177,49 @@ function wholeWords(hay: string, at: number, needle: string): boolean {
   return true;
 }
 
-export function findQuote(draft: string, quote: string): QuoteMatch {
-  const exact = findIn(draft, quote);
-  if (exact.found) return exact;
-  // only when the plain text doesn't match: the same words, read without what the paste added
-  for (const keepHyphen of [false, true]) {
-    const m = findIn(withoutPasteMarks(draft, keepHyphen), withoutPasteMarks(quote, keepHyphen));
-    if (m.found) return m;
-  }
-  return exact;
+type Reading = ReturnType<typeof normalizeWithMap> & { clean: (quote: string) => string };
+
+/** The draft prepared for searching, so 25 quotes don't mean preparing a long draft 25 times. */
+export type DraftIndex = { readings: (() => Reading)[]; paragraphs: number[] };
+
+export function indexDraft(draft: string): DraftIndex {
+  const reading = (clean: (s: string) => string) => {
+    let ready: Reading | null = null;
+    return () => (ready ??= { ...normalizeWithMap(clean(draft)), clean });
+  };
+  return {
+    paragraphs: paragraphStarts(draft),
+    // the plain text first. The other two are the same words, read without what a paste added
+    readings: [reading((s) => s), reading((s) => withoutPasteMarks(s, false)), reading((s) => withoutPasteMarks(s, true))],
+  };
 }
 
-function findIn(draft: string, quote: string): QuoteMatch {
-  const none: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
-  const cleaned = cleanQuote(quote);
-  if (!cleaned) return none;
-
-  const { norm: normDraft, map, ends } = normalizeWithMap(draft);
-  const candidates = [normalizeWithMap(cleaned).norm];
-  const withoutPunct = candidates[0].replace(TRAILING_PUNCT, "");
-  if (withoutPunct && withoutPunct !== candidates[0]) candidates.push(withoutPunct);
-
-  for (const needle of candidates) {
-    if (!needle) continue;
-    // keep looking if the first hit cuts a word, a later one might be whole
-    let at = normDraft.indexOf(needle);
-    while (at !== -1 && !wholeWords(normDraft, at, needle)) at = normDraft.indexOf(needle, at + 1);
-    if (at === -1) continue;
-    const start = map[at];
-    const end = ends[at + needle.length - 1];
-    const starts = paragraphStarts(draft);
-    let paragraph = 1;
-    for (let p = 0; p < starts.length; p++) if (starts[p] <= start) paragraph = p + 1;
-    return { found: true, paragraph, start, end };
+/** Every place the quote appears as whole words, in order. */
+export function findAll(index: DraftIndex, quote: string): { start: number; end: number }[] {
+  for (const reading of index.readings) {
+    const { norm, map, ends, clean } = reading();
+    const plain = normalizeWithMap(cleanQuote(clean(quote))).norm;
+    for (const needle of new Set([plain, plain.replace(TRAILING_PUNCT, "")])) {
+      if (!needle) continue;
+      const hits = [];
+      let at = norm.indexOf(needle);
+      while (at !== -1) {
+        // a hit that cuts a word is skipped, a later one might be whole
+        const whole = wholeWords(norm, at, needle);
+        if (whole) hits.push({ start: map[at], end: ends[at + needle.length - 1] });
+        at = norm.indexOf(needle, whole ? at + needle.length : at + 1);
+      }
+      if (hits.length > 0) return hits;
+    }
   }
-  return none;
+  return [];
+}
+
+export function findQuote(draft: string | DraftIndex, quote: string): QuoteMatch {
+  const index = typeof draft === "string" ? indexDraft(draft) : draft;
+  const [hit] = findAll(index, quote);
+  if (!hit) return { found: false, paragraph: null, start: null, end: null };
+  return { found: true, paragraph: index.paragraphs.filter((p) => p <= hit.start).length, ...hit };
 }
 
 export function toModelStatus(value: unknown): ModelStatus | null {
@@ -227,6 +235,7 @@ const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const wordCount = (s: string) => (withoutPasteMarks(s, false).replaceAll(BLANK, "").match(/\S+/g) ?? []).length;
 
 export function checkResults(criteria: Criterion[], raw: unknown, draft: string): CheckReport {
+  const index = indexDraft(draft);
   const issues: string[] = [];
   const byId = new Map<string, RawResult>();
   const duplicated = new Set<string>();
@@ -289,7 +298,7 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
         note: "Marked as covered but no quote was given as evidence, so it isn't counted.",
       };
     }
-    const match = findQuote(draft, quote);
+    const match = findQuote(index, quote);
     if (!match.found) {
       return {
         ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,

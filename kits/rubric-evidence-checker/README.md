@@ -20,14 +20,13 @@ I split the work so the LLM only does the part it's good at, and plain code does
 2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt and constitution don't let it write any part of the assignment.
 3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
-
 5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes that whole sentence out of the draft, runs the same check again, and tells you if the criterion **rests on that one line**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
 
 ## What you get
 
 Your draft comes back marked like an exam script: the verified evidence highlighted and labelled with its criterion, the coverage score circled, and the top things to fix first. Next to it, a marking scheme gives each criterion its verdict, the marks it earns, the quote and the next step.
 
-The screenshot shows what happens when the model gets it wrong. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
+The screenshot shows what happens when the model gets it wrong. I prepared the wrong answer by hand to show the check working. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. It also shows C5's line pulled: with that sentence gone, nothing else in the draft covers the action plan. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
 
 When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%.
 
