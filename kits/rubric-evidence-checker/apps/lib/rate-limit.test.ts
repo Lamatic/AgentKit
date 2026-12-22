@@ -61,3 +61,11 @@ test("envLimit uses the env value only when it's a whole positive number", () =>
   assert.equal(envLimit("2.5", 5), 5);
   assert.equal(envLimit("abc", 5), 5);
 });
+
+test("a flood of new visitors never resets an active visitor's count", () => {
+  const limit = createRateLimiter({ perClient: 1, windowMs: 10 * MIN, globalPerDay: 50_000 });
+  assert.equal(limit("active", 0).allowed, true);
+  for (let i = 0; i < 12_000; i++) limit(`visitor-${i}`, 1);
+  assert.equal(limit("active", 2).allowed, false);
+  assert.equal(limit("active", 10 * MIN).allowed, true);
+});

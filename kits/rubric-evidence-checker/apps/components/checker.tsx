@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { checkDraft, type CheckOutcome } from "@/actions/orchestrate";
+import { checkDraft, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
 import { countWords, LIMITS } from "@/lib/rubric";
 import { SAMPLE_BRIEF, SAMPLE_DRAFT, SAMPLE_RUBRIC } from "@/lib/sample";
 import { Results } from "./results";
@@ -14,7 +14,8 @@ export function Checker() {
   const [brief, setBrief] = useState("");
   const [draft, setDraft] = useState("");
   const [outcome, setOutcome] = useState<CheckOutcome | null>(null);
-  const [checkedDraft, setCheckedDraft] = useState("");
+  // what the results on screen were made from, since the form can be edited afterwards
+  const [checked, setChecked] = useState<{ input: CheckInput; run: number } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const words = countWords(draft);
@@ -28,11 +29,11 @@ export function Checker() {
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const snapshot = draft;
+    const input = { rubric, brief, draft };
     startTransition(async () => {
       try {
-        const result = await checkDraft({ rubric, brief, draft: snapshot });
-        setCheckedDraft(snapshot);
+        const result = await checkDraft(input);
+        setChecked((c) => ({ input, run: (c?.run ?? 0) + 1 }));
         setOutcome(result);
       } catch {
         setOutcome({ ok: false, error: "Couldn't reach the server. Check your connection and try again." });
@@ -116,7 +117,7 @@ export function Checker() {
             {outcome.error}
           </p>
         )}
-        {outcome && outcome.ok && <Results outcome={outcome} draft={checkedDraft} />}
+        {outcome && outcome.ok && checked && <Results key={checked.run} outcome={outcome} input={checked.input} />}
       </div>
     </div>
   );

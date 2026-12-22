@@ -14,7 +14,8 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "test": "node --experimental-strip-types --test lib/rubric.test.ts lib/verify.test.ts lib/priorities.test.ts lib/rate-limit.test.ts",
+    "test": "node --experimental-strip-types --test lib/rubric.test.ts lib/verify.test.ts lib/priorities.test.ts lib/rate-limit.test.ts lib/pull.test.ts",
+    "eval": "node --experimental-strip-types --env-file=.env.local evals/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

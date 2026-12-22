@@ -6,6 +6,7 @@
  */
 
 import type { Criterion } from "./rubric";
+import { sentenceRanges, wholeSentences } from "./sentences.ts";
 
 export type ModelStatus = "met" | "partial" | "missing";
 export type FinalStatus = ModelStatus | "unverified" | "not_assessed";
@@ -52,6 +53,14 @@ export type CheckReport = {
   coverage: Coverage;
   /** problems in the model output (duplicate/unknown ids), shown to the user */
   issues: string[];
+  /** groups of criteria whose evidence comes from the same sentence */
+  shared: SharedLine[];
+};
+
+export type SharedLine = {
+  ids: string[];
+  /** marks these criteria earn together, or null if any of them has no marks */
+  marks: number | null;
 };
 
 export const MIN_QUOTE_WORDS = 4;
@@ -74,44 +83,39 @@ const CHAR_EQUIVALENTS: Record<string, string> = {
 const ZERO_WIDTH = /[​-‍⁠﻿­]/;
 
 /**
- * Normalises text for matching (case, spaces, quote and dash styles). Also keeps a map from
- * each normalised character back to its position in the original text.
+ * Normalises text for matching (case, spaces, quote and dash styles, and accents typed as one
+ * character or two). Also keeps where each normalised character starts and ends in the original text.
  */
-export function normalizeWithMap(text: string): { norm: string; map: number[] } {
+export function normalizeWithMap(text: string): { norm: string; map: number[]; ends: number[] } {
   let norm = "";
   const map: number[] = [];
+  const ends: number[] = [];
   let lastWasSpace = true; // trims leading whitespace
 
-  for (let i = 0; i < text.length; i++) {
-    const code = text.codePointAt(i)!;
-    const original = String.fromCodePoint(code);
-    const width = original.length;
-    if (ZERO_WIDTH.test(original)) {
-      i += width - 1;
-      continue;
-    }
-    const mapped = (CHAR_EQUIVALENTS[original] ?? original).normalize("NFKC").toLowerCase();
-    for (const ch of mapped) {
-      if (/\s/.test(ch)) {
-        if (!lastWasSpace) {
-          norm += " ";
-          map.push(i);
-          lastWasSpace = true;
-        }
-      } else {
-        norm += ch;
-        // ch can be two UTF-16 units (emoji and the like), and the map needs one entry per unit
-        for (let k = 0; k < ch.length; k++) map.push(i);
-        lastWasSpace = false;
+  // a letter and its accents have to be normalised together, or "e" + accent never becomes "é"
+  for (const { segment, index } of new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)) {
+    let plain = "";
+    for (const ch of segment) if (!ZERO_WIDTH.test(ch)) plain += CHAR_EQUIVALENTS[ch] ?? ch;
+    const add = (s: string) => {
+      norm += s;
+      // one entry per UTF-16 unit, because that's what indexOf counts in
+      for (let k = 0; k < s.length; k++) {
+        map.push(index);
+        ends.push(index + segment.length);
       }
+    };
+    for (const ch of plain.normalize("NFKC").toLowerCase()) {
+      if (!/\s/.test(ch)) add(ch);
+      else if (!lastWasSpace) add(" ");
+      lastWasSpace = /\s/.test(ch);
     }
-    i += width - 1;
   }
   if (norm.endsWith(" ")) {
     norm = norm.slice(0, -1);
     map.pop();
+    ends.pop();
   }
-  return { norm, map };
+  return { norm, map, ends };
 }
 
 // quote marks / punctuation the model sometimes adds around a copied passage
@@ -161,7 +165,7 @@ export function findQuote(draft: string, quote: string): QuoteMatch {
   const cleaned = cleanQuote(quote);
   if (!cleaned) return none;
 
-  const { norm: normDraft, map } = normalizeWithMap(draft);
+  const { norm: normDraft, map, ends } = normalizeWithMap(draft);
   const candidates = [normalizeWithMap(cleaned).norm];
   const withoutPunct = candidates[0].replace(TRAILING_PUNCT, "");
   if (withoutPunct && withoutPunct !== candidates[0]) candidates.push(withoutPunct);
@@ -173,8 +177,7 @@ export function findQuote(draft: string, quote: string): QuoteMatch {
     while (at !== -1 && !wholeWords(normDraft, at, needle)) at = normDraft.indexOf(needle, at + 1);
     if (at === -1) continue;
     const start = map[at];
-    const lastOriginal = map[at + needle.length - 1];
-    const end = lastOriginal + String.fromCodePoint(draft.codePointAt(lastOriginal)!).length;
+    const end = ends[at + needle.length - 1];
     const starts = paragraphStarts(draft);
     let paragraph = 1;
     for (let p = 0; p < starts.length; p++) if (starts[p] <= start) paragraph = p + 1;
@@ -276,7 +279,38 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
     return { ...base, modelStatus, status: modelStatus, quote, match, reasoning, nextStep, note: null };
   });
 
-  return { results, coverage: computeCoverage(results), issues };
+  return { results, coverage: computeCoverage(results), issues, shared: findSharedLines(results, draft) };
+}
+
+/**
+ * Finds criteria that lean on the same sentence. One sentence can fairly support two criteria,
+ * so nothing is taken away here. The student just gets told, because a marker may not count it twice.
+ */
+export function findSharedLines(results: CheckedResult[], draft: string): SharedLine[] {
+  const sentences = sentenceRanges(draft);
+  const lines = results
+    .filter((r) => (r.status === "met" || r.status === "partial") && r.match.start !== null && r.match.end !== null)
+    .map((r) => ({ r, ...wholeSentences(sentences, { start: r.match.start!, end: r.match.end! }) }))
+    .sort((a, b) => a.start - b.start);
+
+  const groups: { end: number; members: CheckedResult[] }[] = [];
+  for (const { r, start, end } of lines) {
+    const last = groups[groups.length - 1];
+    if (last && start < last.end) {
+      last.end = Math.max(last.end, end);
+      last.members.push(r);
+    } else {
+      groups.push({ end, members: [r] });
+    }
+  }
+  return groups
+    .filter((g) => g.members.length > 1)
+    .map(({ members }) => ({
+      ids: results.filter((r) => members.includes(r)).map((r) => r.id),
+      marks: members.every((r) => r.marks !== null)
+        ? members.reduce((sum, r) => sum + r.marks! * SCORE[r.status], 0)
+        : null,
+    }));
 }
 
 export function computeCoverage(results: CheckedResult[]): Coverage {

@@ -186,3 +186,44 @@ test("the minimum length is counted on what matched, not on the model's punctuat
   );
   assert.equal(report.results[0].status, "unverified");
 });
+
+test("an accented letter matches whether it was typed as one character or two", () => {
+  const one = "We met at the caf\u00e9 near the library every Friday.";
+  const two = "We met at the cafe\u0301 near the library every Friday.";
+  for (const [text, quote] of [[one, two], [two, one]]) {
+    const m = findQuote(text, quote);
+    assert.equal(m.found, true);
+    assert.equal(text.slice(m.start!, m.end!), text);
+  }
+  // the highlight covers the whole letter when the quote ends on it
+  const m = findQuote(two, "met at the caf\u00e9");
+  assert.equal(two.slice(m.start!, m.end!), "met at the cafe\u0301");
+});
+
+test("criteria that use the same sentence are flagged, and keep their marks", () => {
+  const report = checkResults(
+    criteria,
+    [
+      { criterion_id: "C1", status: "met", evidence_quote: "The schema work went well because" },
+      { criterion_id: "C2", status: "partial", evidence_quote: "we agreed on the tables in the first week" },
+      { criterion_id: "C3", status: "met", evidence_quote: "I learned that I should speak up earlier" },
+    ],
+    draft,
+  );
+  // 10 for C1, half of 20 for C2
+  assert.deepEqual(report.shared, [{ ids: ["C1", "C2"], marks: 20 }]);
+  assert.equal(report.coverage.percent, 75);
+});
+
+test("neighbouring sentences and rejected quotes aren't flagged as shared", () => {
+  const report = checkResults(
+    criteria,
+    [
+      { criterion_id: "C1", status: "met", evidence_quote: "Last semester four of us built a library app" },
+      { criterion_id: "C2", status: "met", evidence_quote: "I handled the database schema while two teammates" },
+      { criterion_id: "C3", status: "met", evidence_quote: "I handled the" },
+    ],
+    draft,
+  );
+  assert.deepEqual(report.shared, []);
+});

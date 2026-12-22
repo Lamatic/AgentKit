@@ -1,10 +1,48 @@
-import type { CheckOutcome } from "@/actions/orchestrate";
+"use client";
+
+import { useState, useTransition } from "react";
+import { pullLine, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
+import { judgePull, wasPulled, type PullVerdict } from "@/lib/pull";
+import type { Range } from "@/lib/sentences";
 import { awardedMarks, STATUS, STATUS_ORDER } from "@/lib/status";
 import type { CheckedResult } from "@/lib/verify";
 import { HighlightedDraft } from "./highlighted-draft";
 import { PenMark } from "./pen-mark";
 
 type Success = Extract<CheckOutcome, { ok: true }>;
+
+type Pull = { removed: Range[]; after: CheckedResult };
+
+const PULL_HEADING: Record<PullVerdict, string> = {
+  rests: "This line carries the whole criterion.",
+  weaker: "This criterion leans on this line.",
+  holds: "This criterion holds without this line.",
+  unclear: "The second check didn't give a clear answer.",
+};
+
+function pullDetail(verdict: PullVerdict, before: CheckedResult, after: CheckedResult): string {
+  if (verdict === "rests") return `Without it, the verdict drops from ${STATUS[before.status].label.toLowerCase()} to missing. The check found nothing else in your draft that covers it.`;
+  if (verdict === "weaker") return "Without it, the verdict drops from met to partial. What's left in your draft is:";
+  if (verdict === "holds") return "The check found other evidence in your draft:";
+  return "The AI couldn't point to a real line in the rest of your draft, or gave no usable answer. Look for a second piece of evidence yourself.";
+}
+
+/** What happened to a criterion when its line was taken out. */
+function PullResult({ before, pull }: { before: CheckedResult; pull: Pull }) {
+  const verdict = judgePull(before.status, pull.after);
+  const backup = verdict === "weaker" || verdict === "holds" ? pull.after : null;
+  return (
+    <div className="mt-3 border-l-2 border-red-pen pl-4 text-[15px] leading-relaxed">
+      <p className="font-medium">{PULL_HEADING[verdict]}</p>
+      <p className="mt-1 text-ink-soft">{pullDetail(verdict, before, pull.after)}</p>
+      {backup && (
+        <p className="mt-1 font-serif text-[1.0625rem] italic">
+          &ldquo;{backup.quote}&rdquo; <span className="font-sans text-sm not-italic text-ink-soft">(paragraph {backup.match.paragraph})</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -29,7 +67,19 @@ function ScoreCircle({ percent }: { percent: number }) {
   );
 }
 
-function Criterion({ r }: { r: CheckedResult }) {
+type CriterionProps = {
+  r: CheckedResult;
+  sharedWith: string[];
+  pull: Pull | undefined;
+  /** this criterion's line is being pulled right now */
+  pulling: boolean;
+  /** some line is being pulled, so no other one can start */
+  busy: boolean;
+  error: string | null;
+  onPull: () => void;
+};
+
+function Criterion({ r, sharedWith, pull, pulling, busy, error, onPull }: CriterionProps) {
   const s = STATUS[r.status];
   const got = awardedMarks(r);
   return (
@@ -63,6 +113,26 @@ function Criterion({ r }: { r: CheckedResult }) {
           </figure>
         )}
 
+        {sharedWith.length > 0 && (
+          <p className="mt-2 text-sm text-red-pen">Same line as {sharedWith.join(", ")}.</p>
+        )}
+
+        {(r.status === "met" || r.status === "partial") && !pull && (
+          <button
+            type="button"
+            onClick={onPull}
+            disabled={busy}
+            aria-label={`Pull this line and check ${r.id} without it`}
+            className="mt-2 min-h-11 text-sm font-medium underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink disabled:cursor-wait disabled:opacity-50"
+          >
+            {pulling ? "Checking without this line…" : "Pull this line"}
+          </button>
+        )}
+        <div aria-live="polite">
+          {error && <p className="mt-2 text-sm text-red-pen">{error}</p>}
+          {pull && <PullResult before={r} pull={pull} />}
+        </div>
+
         {r.note && <p className="mt-3 text-sm text-red-pen">{r.note}</p>}
         {r.reasoning && <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{r.reasoning}</p>}
         {/* An unverified result's next step was written for a "met" verdict we rejected, so it isn't shown. */}
@@ -83,9 +153,39 @@ function Criterion({ r }: { r: CheckedResult }) {
   );
 }
 
-export function Results({ outcome, draft }: { outcome: Success; draft: string }) {
+export function Results({ outcome, input }: { outcome: Success; input: CheckInput }) {
   const { report, summary, summaryNote, priorities } = outcome;
   const { coverage } = report;
+  const [pulls, setPulls] = useState<Record<string, Pull>>({});
+  const [target, setTarget] = useState<string | null>(null);
+  const [pullError, setPullError] = useState<string | null>(null);
+  const [pulling, startPull] = useTransition();
+
+  function pull(r: CheckedResult) {
+    setTarget(r.id);
+    setPullError(null);
+    startPull(async () => {
+      try {
+        const res = await pullLine({ ...input, quote: r.quote });
+        if (!res.ok) {
+          setPullError(res.error);
+          return;
+        }
+        // one pull answers for every criterion that had all its evidence in that line
+        const fresh: Record<string, Pull> = {};
+        for (const before of report.results) {
+          const after = res.after.find((a) => a.id === before.id);
+          if (after && wasPulled(before, res.removed)) fresh[before.id] = { removed: res.removed, after };
+        }
+        setPulls((old) => ({ ...fresh, ...old }));
+      } catch {
+        setPullError("Couldn't reach the server. Check your connection and try again.");
+      }
+    });
+  }
+
+  const pulledLines = Object.values(pulls).flatMap((p) => p.removed);
+  const canPull = coverage.counts.met + coverage.counts.partial > 0;
   const totalMarks = coverage.weighted ? report.results.reduce((sum, r) => sum + (r.marks ?? 0), 0) : null;
   const counts = STATUS_ORDER.filter((s) => coverage.counts[s] > 0)
     .map((s) => `${coverage.counts[s]} ${STATUS[s].label.toLowerCase()}`)
@@ -113,7 +213,7 @@ export function Results({ outcome, draft }: { outcome: Success; draft: string })
         </div>
 
         <div className="overflow-hidden rounded-md border border-line shadow-[0_1px_0_var(--line),0_8px_24px_-12px_rgb(27_42_74/0.25)]">
-          <HighlightedDraft draft={draft} results={report.results} />
+          <HighlightedDraft draft={input.draft} results={report.results} pulled={pulledLines} />
 
           {(summary || summaryNote || priorities.length > 0) && (
             <div className="border-t border-line bg-paper px-5 py-6 sm:pl-[4.25rem]">
@@ -132,7 +232,7 @@ export function Results({ outcome, draft }: { outcome: Success; draft: string })
             </div>
           )}
         </div>
-        <p className="mt-3 text-sm text-ink-soft">Highlighted lines are the evidence that was found in your draft. The small red labels say which criterion each one supports.</p>
+        <p className="mt-3 text-sm text-ink-soft">Highlighted lines are the evidence that was found in your draft. The small red labels say which criterion each one supports.{pulledLines.length > 0 && " A line you pulled is struck through."}</p>
       </div>
 
       <div>
@@ -144,9 +244,28 @@ export function Results({ outcome, draft }: { outcome: Success; draft: string })
               : `${coverage.counts.unverified} criteria were marked as covered by the AI, but their evidence couldn't be found in your draft. They aren't counted, so check them yourself.`}
           </p>
         )}
+        {report.shared.map((s) => (
+          <p key={s.ids.join()} className="mt-4 border-l-2 border-red-pen pl-4 text-[15px] leading-relaxed">
+            {s.ids.join(" and ")} rest on the same line of your draft{s.marks !== null && `, worth ${fmt(s.marks)} marks together`}. That can be fair, but a marker may want separate evidence for each.
+          </p>
+        ))}
+        {canPull && (
+          <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+            Pull a line to check your draft again without it and see if the criterion still stands. Each pull uses one of your checks. It&apos;s one more AI answer, so take it as a hint, not proof.
+          </p>
+        )}
         <ol className="mt-2">
           {report.results.map((r) => (
-            <Criterion key={r.id} r={r} />
+            <Criterion
+              key={r.id}
+              r={r}
+              sharedWith={report.shared.find((s) => s.ids.includes(r.id))?.ids.filter((id) => id !== r.id) ?? []}
+              pull={pulls[r.id]}
+              pulling={pulling && target === r.id}
+              busy={pulling}
+              error={target === r.id ? pullError : null}
+              onPull={() => pull(r)}
+            />
           ))}
         </ol>
 

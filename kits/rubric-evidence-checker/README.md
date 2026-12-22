@@ -21,6 +21,8 @@ I split the work so the LLM only does the part it's good at, and plain code does
 3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
 
+5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes that whole sentence out of the draft, runs the same check again, and tells you if the criterion **rests on that one line**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
+
 ## What you get
 
 Your draft comes back marked like an exam script: the verified evidence highlighted and labelled with its criterion, the coverage score circled, and the top things to fix first. Next to it, a marking scheme gives each criterion its verdict, the marks it earns, the quote and the next step.
@@ -28,6 +30,8 @@ Your draft comes back marked like an exam script: the verified evidence highligh
 The screenshot shows what happens when the model gets it wrong. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
 
 When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%.
+
+If two criteria lean on the same sentence, the app says so and shows how many marks are riding on it. It doesn't take marks away, because one sentence can fairly support two criteria, but a marker may want separate evidence.
 
 ## Why I built it this way
 
@@ -42,16 +46,17 @@ When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same exampl
 
 - Quote matching is strict on wording. If the model quotes a sentence with a small change (like fixing a typo), it won't match and that criterion shows as unverified. I'd rather it under-credit than over-credit a student.
 - A real quote proves the criterion is *addressed*, not that it's done *well*. Met vs partial is still the model's call, so the reason is shown next to each one.
+- Pulling a line is one more AI answer, and the model can change its mind between runs. Treat the result as a hint about where your draft is thin, not proof.
 - Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note.
 - Put one criterion per line. Big descriptor grids (a full "excellent / good / poor" table) work better if you paste just the criterion names.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
-- Each check is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 200 a day by default, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
+- Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 200 a day by default, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 
 ## Prerequisites
 
 - A [Lamatic](https://lamatic.ai) account and project
 - An LLM provider credential added in Lamatic Studio
-- Node.js 20.9+ and npm 9+ (Next.js 16 needs 20.9+; `npm test` needs Node 22.6+ because it runs the TypeScript tests directly)
+- Node.js 20.9+ and npm 9+ (Next.js 16 needs 20.9+; `npm test` and `npm run eval` need Node 22.6+ because they run the TypeScript tests directly)
 
 ## Setup
 
@@ -80,6 +85,12 @@ To run the unit tests for the rubric parser and the evidence checks:
 
 ```bash
 npm test
+```
+
+There's also a small test set in `apps/evals/cases.ts`: five short drafts whose right answers I wrote down before running anything, including one that tells the checker to mark everything as met. It runs through your deployed flow (10 LLM calls) and prints how many verdicts and pulls were right:
+
+```bash
+npm run eval
 ```
 
 ### 3. Deploy to Vercel
@@ -112,8 +123,11 @@ kits/rubric-evidence-checker/
     ├── actions/orchestrate.ts # validate → call the flow → verify
     ├── lib/rubric.ts          # rubric parsing and input limits
     ├── lib/verify.ts          # quote verification and coverage
+    ├── lib/pull.ts            # "Pull this line": remove a sentence and compare the two checks
+    ├── lib/sentences.ts       # finds the whole sentence behind a quote
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
+    ├── evals/                 # five drafts with known answers, run with npm run eval
     ├── lib/*.test.ts          # unit tests (node --test)
     ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
     ├── app/fonts/             # Fira Sans and Crimson Text, bundled (SIL Open Font License)

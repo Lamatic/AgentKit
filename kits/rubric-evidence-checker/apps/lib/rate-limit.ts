@@ -18,8 +18,8 @@ export type RateLimitOptions = {
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number; reason: "client" | "daily" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// stop the map growing without end if lots of different addresses show up
-const MAX_TRACKED_CLIENTS = 10_000;
+// above this many visitors, forget the ones whose window has passed
+const CLEANUP_AT = 1_000;
 
 export function createRateLimiter(opts: RateLimitOptions) {
   const clients = new Map<string, { count: number; resetAt: number }>();
@@ -33,19 +33,8 @@ export function createRateLimiter(opts: RateLimitOptions) {
       dayCount = 0;
     }
 
-    let entry = clients.get(key);
-    if (!entry || entry.resetAt <= now) {
-      if (!entry && clients.size >= MAX_TRACKED_CLIENTS) {
-        for (const [k, e] of clients) if (e.resetAt <= now) clients.delete(k);
-        // still full: drop the oldest entry (Map keeps insertion order)
-        if (clients.size >= MAX_TRACKED_CLIENTS) {
-          const oldest = clients.keys().next().value;
-          if (oldest !== undefined) clients.delete(oldest);
-        }
-      }
-      entry = { count: 0, resetAt: now + opts.windowMs };
-      clients.set(key, entry);
-    }
+    const known = clients.get(key);
+    const entry = known && known.resetAt > now ? known : { count: 0, resetAt: now + opts.windowMs };
 
     if (entry.count >= opts.perClient) {
       return { allowed: false, reason: "client", retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
@@ -54,8 +43,13 @@ export function createRateLimiter(opts: RateLimitOptions) {
       return { allowed: false, reason: "daily", retryAfterSeconds: Math.max(1, Math.ceil(((today + 1) * DAY_MS - now) / 1000)) };
     }
 
-    // only count checks that actually go ahead, so blocked tries don't use up the daily cap
+    // Only checks that go ahead are counted, so blocked tries don't use up the daily cap. It also
+    // means the daily cap limits how big the map gets, so an active visitor never has to be dropped.
+    if (clients.size >= CLEANUP_AT) {
+      for (const [k, e] of clients) if (e.resetAt <= now) clients.delete(k);
+    }
     entry.count += 1;
+    clients.set(key, entry);
     dayCount += 1;
     return { allowed: true };
   };

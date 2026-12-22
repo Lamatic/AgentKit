@@ -3,7 +3,9 @@
 import { executeFlow, unwrap, UserFacingError } from "@/lib/lamatic-client";
 import { countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
-import { checkResults, type CheckReport } from "@/lib/verify";
+import { checkResults, type CheckedResult, type CheckReport } from "@/lib/verify";
+import { onOriginal, removeLine } from "@/lib/pull";
+import type { Range } from "@/lib/sentences";
 import { clientKey, createRateLimiter, envLimit } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 
@@ -45,21 +47,31 @@ function validateDraft(draft: string): string | null {
   return null;
 }
 
-export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
+type Ready = { ok: true; criteria: Criterion[]; brief: string; draft: string };
+type Failed = { ok: false; error: string };
+
+// validate inputs and parse the rubric (plain code, no LLM)
+function readInput(input: CheckInput): Ready | Failed {
   const rubric = typeof input?.rubric === "string" ? input.rubric : "";
   const brief = typeof input?.brief === "string" ? input.brief.trim() : "";
   const draft = typeof input?.draft === "string" ? input.draft : "";
 
-  // 1. validate inputs and parse the rubric (plain code, no LLM)
   const parsed = parseRubric(rubric);
-  if (!parsed.ok) return { ok: false, error: parsed.error };
+  if (!parsed.ok) return parsed;
   const draftError = validateDraft(draft);
   if (draftError) return { ok: false, error: draftError };
   if (brief.length > LIMITS.maxBriefChars) {
     return { ok: false, error: `The assignment brief is too long (over ${LIMITS.maxBriefChars.toLocaleString("en-US")} characters).` };
   }
+  return { ok: true, criteria: parsed.criteria, brief, draft };
+}
 
-  // counted only after the inputs pass, so a typo in the form doesn't use up a check
+/** Calls the flow once. Every call goes through here, so every call counts against the limits. */
+async function runFlow({ criteria, brief, draft }: Ready): Promise<{ ok: true; raw: Record<string, unknown> } | Failed> {
+  // checked before the limit, so a missing setting doesn't use up anyone's checks
+  const flowId = process.env.RUBRIC_CHECK_FLOW_ID;
+  if (!flowId) return { ok: false, error: "RUBRIC_CHECK_FLOW_ID is not set in apps/.env.local." };
+
   const h = await headers();
   const limited = rateLimit(clientKey(h.get("x-forwarded-for"), h.get("x-real-ip")));
   if (!limited.allowed) {
@@ -72,37 +84,13 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
     };
   }
 
-  const flowId = process.env.RUBRIC_CHECK_FLOW_ID;
-  if (!flowId) return { ok: false, error: "RUBRIC_CHECK_FLOW_ID is not set in apps/.env.local." };
-
   try {
-    // 2. the flow checks each criterion and quotes the evidence
     const raw = await executeFlow(flowId, {
       brief: brief || "not provided",
-      criteria: JSON.stringify(parsed.criteria),
+      criteria: JSON.stringify(criteria),
       draft,
     });
-
-    // 3. check every quote is really in the draft, then work out coverage
-    const report = checkResults(parsed.criteria, unwrap(raw.results), draft);
-    const summary = unwrap<unknown>(raw.summary);
-    const priorities = unwrap<unknown>(raw.top_priorities);
-
-    // the model wrote its summary before we checked anything. If the checker overruled any of
-    // its verdicts, that summary can still say the draft is ready, so it isn't shown.
-    const overruled = report.results.filter((r) => r.status !== r.modelStatus).length;
-    const modelSummary = typeof summary === "string" ? summary : "";
-
-    return {
-      ok: true,
-      criteria: parsed.criteria,
-      report,
-      summary: overruled === 0 ? modelSummary : "",
-      summaryNote: overruled === 0 ? null :
-        `The AI's overall summary is hidden because ${overruled === 1 ? "one of its verdicts" : `${overruled} of its verdicts`} couldn't be confirmed against your draft. Go by the marking scheme instead.`,
-      priorities: buildPriorities(report.results, priorities),
-      draftWords: countWords(draft),
-    };
+    return { ok: true, raw };
   } catch (err) {
     // only messages written for students reach the browser, the rest stays in the server log
     console.error("rubric-check failed:", err instanceof Error ? err.message.slice(0, 300) : "unknown error");
@@ -111,4 +99,64 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
       error: err instanceof UserFacingError ? err.message : "Something went wrong on our side. Please try again.",
     };
   }
+}
+
+export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
+  const ready = readInput(input);
+  if (!ready.ok) return ready;
+  const { criteria, draft } = ready;
+
+  // the flow checks each criterion and quotes the evidence
+  const answer = await runFlow(ready);
+  if (!answer.ok) return answer;
+  const { raw } = answer;
+
+  // check every quote is really in the draft, then work out coverage
+  const report = checkResults(criteria, unwrap(raw.results), draft);
+  const summary = unwrap<unknown>(raw.summary);
+  const priorities = unwrap<unknown>(raw.top_priorities);
+
+  // the model wrote its summary before we checked anything. If the checker overruled any of
+  // its verdicts, that summary can still say the draft is ready, so it isn't shown.
+  const overruled = report.results.filter((r) => r.status !== r.modelStatus).length;
+  const modelSummary = typeof summary === "string" ? summary : "";
+
+  return {
+    ok: true,
+    criteria,
+    report,
+    summary: overruled === 0 ? modelSummary : "",
+    summaryNote: overruled === 0 ? null :
+      `The AI's overall summary is hidden because ${overruled === 1 ? "one of its verdicts" : `${overruled} of its verdicts`} couldn't be confirmed against your draft. Go by the marking scheme instead.`,
+    priorities: buildPriorities(report.results, priorities),
+    draftWords: countWords(draft),
+  };
+}
+
+export type PullOutcome =
+  | {
+      ok: true;
+      /** where the removed line was in the original draft */
+      removed: Range[];
+      /** every criterion, checked again without that line */
+      after: CheckedResult[];
+    }
+  | Failed;
+
+/** Takes the sentence behind one quote out of the draft and runs the same check again. */
+export async function pullLine(input: CheckInput & { quote: string }): Promise<PullOutcome> {
+  const ready = readInput(input);
+  if (!ready.ok) return ready;
+
+  const pulled = removeLine(ready.draft, typeof input.quote === "string" ? input.quote : "");
+  if (!pulled) return { ok: false, error: "That line isn't in your draft any more. Check your draft again first." };
+  if (countWords(pulled.draft) < LIMITS.minDraftWords) {
+    return { ok: false, error: "There wouldn't be enough of your draft left to check without this line." };
+  }
+
+  // same criteria and brief as the first check, so the missing line is the only difference
+  const answer = await runFlow({ ...ready, draft: pulled.draft });
+  if (!answer.ok) return answer;
+  const report = checkResults(ready.criteria, unwrap(answer.raw.results), pulled.draft);
+  return { ok: true, removed: pulled.removed, after: onOriginal(report.results, ready.draft) };
 }

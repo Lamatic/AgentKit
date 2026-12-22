@@ -34,10 +34,12 @@ After a check, the student knows which criteria are met, partly met or missing, 
 
 - Dependencies
   - An LLM provider configured on the `Check Rubric` node in Lamatic Studio.
-  - The app's deterministic steps: `apps/lib/rubric.ts` (parsing, limits) and `apps/lib/verify.ts` (quote verification, coverage).
+  - The app's deterministic steps: `apps/lib/rubric.ts` (parsing, limits) and `apps/lib/verify.ts` (quote verification, coverage, shared evidence), `apps/lib/pull.ts` (comparing the check with and without a line).
 
 ### Flow Interaction
-Single flow. The app parses and validates the rubric and draft before calling it, and afterwards verifies each quote against the draft (`met`/`partial` with an unfound or too-short quote → `unverified`), marks criteria with no usable result as `not_assessed`, and computes marks-weighted coverage itself.
+Single flow. The app parses and validates the rubric and draft before calling it, and afterwards verifies each quote against the draft (`met`/`partial` with an unfound or too-short quote → `unverified`), marks criteria with no usable result as `not_assessed`, and computes marks-weighted coverage itself. It also flags criteria whose evidence is the same sentence.
+
+"Pull this line" calls the same flow a second time with one quoted sentence removed from `draft` and everything else unchanged. `apps/lib/pull.ts` compares the two checks: the criterion rests on that line, gets weaker, holds on other evidence, or the answer is unclear.
 
 ## Guardrails
 - Prohibited tasks
@@ -51,7 +53,7 @@ Single flow. The app parses and validates the rubric and draft before calling it
 - Output constraints
   - Must follow the JSON schema; one result per criterion ID; quotes copied word for word; next steps describe what to do, not the wording to use; written in the draft's language.
 - Operational limits
-  - One LLM call per check; provider rate limits and latency apply. The app times out after 120 seconds.
+  - One LLM call per check and one per pulled line, both counted against the limits; provider rate limits and latency apply. The app times out after 120 seconds.
   - The app limits checks per visitor (default 5 every 10 minutes) and per day (default 200) in server memory. It has no authentication; add sign-in and a shared rate limit before a real public launch.
 
 ## Integration Reference
