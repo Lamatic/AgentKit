@@ -108,11 +108,11 @@ I wrote 13 short drafts and their right answers before running them. Some are tr
 | | Result |
 |---|---|
 | Verdicts that matched mine | 41 of 44 |
-| Credit given for something missing | 0 |
+| Credit given for something missing (before any pull) | 0 |
 | Pulls that matched mine | 8 of 13 |
 
 - **The three wrong verdicts were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app showed those criteria as "not assessed" and gave no marks. Four more runs of that draft came back clean. The status reader now copes with it, and the same broken answer then gives 44 of 44.
-- **Pulls were too strict, never too kind.** In five pulls I expected a softer or harder result than I got: three times I thought the rest of the draft would hold up and the AI said it was weaker or missing, and twice it gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
+- **Pulls are a hint, not proof.** Of the five that didn't match, three were harsher than I expected (I thought the rest of the draft would hold up, the AI said weaker or missing) and two were softer (I expected "rests on this line", the AI gave partial credit to a weak leftover line, one of them wrongly). It never said a criterion "holds" when I expected it not to.
 - **The last three drafts came later.** After ten drafts no pull had said "holds", so I added three with two full pieces of evidence each. All three held, and the app pointed to the second piece.
 
 These are short drafts I wrote myself, run once each, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
