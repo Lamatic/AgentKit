@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import flow from "../flows/caption-qc.ts";
 
 const root = new URL("../", import.meta.url);
-const source = readFileSync(new URL("scripts/audit.ts", root), "utf8");
+const source = readFileSync(new URL(flow.references.scripts.caption_qc_code_node_559_code.slice(1), root), "utf8");
 const audit = new Function("input", "let output;\n" + source.replace("{{triggerNode_1.output.srt}}", "input") + "\nreturn output;");
 const cue = (id, start, end, text) => [id, start + " --> " + end, text].join("\n");
 const first = cue(1, "00:00:00,000", "00:00:02,000", "Open the menu.");
@@ -43,4 +43,17 @@ test("flow resources and edge endpoints resolve", () => {
   }
   const ids = new Set(flow.nodes.map(node => node.id));
   for (const edge of flow.edges) assert.ok(ids.has(edge.source) && ids.has(edge.target));
+});
+
+test("flow runs audit, then AI Pipe, then the response", () => {
+  const chain = flow.edges.filter(edge => edge.type === "defaultEdge").map(edge => edge.source + ">" + edge.target);
+  assert.deepEqual(chain, ["triggerNode_1>codeNode_559", "codeNode_559>apiNode_467", "apiNode_467>responseNode_triggerNode_1"]);
+  const values = id => flow.nodes.find(node => node.id === id).data.values;
+  const api = values("apiNode_467");
+  assert.equal(JSON.parse(api.headers).Authorization, "Bearer {{secrets.project.AIPIPE_TOKEN}}");
+  assert.match(JSON.parse(api.body).messages[1].content, /\{\{codeNode_559\.output\}\}/);
+  assert.deepEqual(JSON.parse(values("responseNode_triggerNode_1").outputMapping), {
+    audit: "{{codeNode_559.output}}",
+    review: "{{apiNode_467.output.choices.0.message.content}}"
+  });
 });
