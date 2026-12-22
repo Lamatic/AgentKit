@@ -19,7 +19,8 @@ export async function buildCodeNode() {
     target: "es2020",
     legalComments: "none",
   });
-  let code = bundle.outputFiles[0].text;
+  // some of the characters it looks for are invisible, and a paste into Studio could drop them
+  let code = bundle.outputFiles[0].text.replace(/[^\x00-\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
   // Studio reads {{ }} as a variable, so the bundle can't have any of its own
   if (code.includes("{{")) throw new Error("The bundle contains {{, which Studio would try to fill in.");
   // each variable is read into a constant first, so Studio only fills it in once

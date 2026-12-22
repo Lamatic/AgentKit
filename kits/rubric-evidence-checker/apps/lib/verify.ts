@@ -81,9 +81,9 @@ const CHAR_EQUIVALENTS: Record<string, string> = {
   "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'",
   "“": '"', "”": '"', "„": '"', "‟": '"', "″": '"',
   "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-", "−": "-",
-  " ": " ", " ": " ", " ": " ",
+  "\u00a0": " ", "\u2007": " ", "\u202f": " ",
 };
-const ZERO_WIDTH = /[​-‍⁠﻿­]/;
+const ZERO_WIDTH = /[\u200b-\u200d\u2060\ufeff\u00ad]/;
 
 /**
  * Normalises text for matching (case, spaces, quote and dash styles, and accents typed as one
