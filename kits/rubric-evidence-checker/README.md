@@ -28,7 +28,7 @@ Your draft comes back marked like an exam script: the verified evidence highligh
 
 The screenshot shows what happens when the model gets it wrong. I prepared the wrong answer by hand to show the check working. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. It also shows C5's line pulled: with that sentence gone, nothing else in the draft covers the action plan. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
 
-When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%.
+When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%. That real answer is saved in `apps/lib/saved-run.ts`. If the AI is down, the limit is used up or you haven't added keys yet, **Try an example** and its pulls show the saved answer, clearly labelled. Your own text never gets a saved answer.
 
 For a **missing** criterion you see the closest line the AI found in your draft and why it isn't enough, so you can spot a wrong "missing". That line has to be really in your draft too, or it isn't shown.
 
@@ -57,7 +57,7 @@ I didn't invent the test, I turned it into something a student can click. Resear
 - Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note.
 - Put one criterion per line. Big descriptor grids (a full "excellent / good / poor" table) work better if you paste just the criterion names.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
-- Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 200 a day by default, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
+- Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 
 ## Prerequisites
 
@@ -95,11 +95,27 @@ To run the unit tests for the rubric parser and the evidence checks:
 npm test
 ```
 
-There's also a small test set in `apps/evals/cases.ts`: five short drafts whose right answers I wrote down before running anything, including one that tells the checker to mark everything as met. It runs through your deployed flow (10 LLM calls) and prints how many verdicts and pulls were right:
+There's also a small test set in `apps/evals/cases.ts` that runs through your deployed flow (26 LLM calls) and prints how many verdicts and pulls were right:
 
 ```bash
 npm run eval
 ```
+
+## How well it did
+
+I wrote 13 short drafts and their right answers before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each draft once through the deployed flow on 23 December 2026 (Gemini 3.5 Flash Lite), then put the AI's answers through the app's own checking code.
+
+| | Result |
+|---|---|
+| Verdicts that matched mine | 41 of 44 |
+| Credit given for something missing | 0 |
+| Pulls that matched mine | 8 of 13 |
+
+- **The three wrong verdicts were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app showed those criteria as "not assessed" and gave no marks. Four more runs of that draft came back clean. The status reader now copes with it, and the same broken answer then gives 44 of 44.
+- **Pulls were too strict, never too kind.** In five pulls I expected a softer or harder result than I got: three times I thought the rest of the draft would hold up and the AI said it was weaker or missing, and twice it gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
+- **The last three drafts came later.** After ten drafts no pull had said "holds", so I added three with two full pieces of evidence each. All three held, and the app pointed to the second piece.
+
+These are short drafts I wrote myself, run once each, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
 
 ### 3. Deploy to Vercel
 
@@ -114,7 +130,7 @@ Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence
 | `LAMATIC_API_KEY` | Studio → Settings → API Keys |
 | `RUBRIC_CHECK_FLOW_ID` | Studio → `rubric-check` flow → Details → Flow ID |
 | `CHECKS_PER_10_MIN` | Optional. Checks one visitor can run every 10 minutes (default 5) |
-| `CHECKS_PER_DAY` | Optional. Checks everyone together can run per day (default 200) |
+| `CHECKS_PER_DAY` | Optional. Checks everyone together can run per day (default 80) |
 
 ## Project structure
 
@@ -134,10 +150,11 @@ kits/rubric-evidence-checker/
     ├── lib/verify.ts          # quote verification and coverage
     ├── lib/pull.ts            # "Pull this line": remove a sentence and compare the two checks
     ├── lib/sentences.ts       # finds the whole sentence behind a quote
+    ├── lib/saved-run.ts      # the saved real answer for the example
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
     ├── scripts/               # builds the flow's Code step
-    ├── evals/                 # five drafts with known answers, run with npm run eval
+    ├── evals/                 # 13 drafts with known answers, run with npm run eval
     ├── lib/*.test.ts          # unit tests (node --test)
     ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
     ├── app/fonts/             # Fira Sans and Crimson Text, bundled (SIL Open Font License)

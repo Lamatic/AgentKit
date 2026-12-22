@@ -11,7 +11,7 @@ import { PenMark } from "./pen-mark";
 
 type Success = Extract<CheckOutcome, { ok: true }>;
 
-type Pull = { removed: Range[]; after: CheckedResult };
+type Pull = { removed: Range[]; after: CheckedResult; savedOn: string | null };
 
 const PULL_HEADING: Record<PullVerdict, string> = {
   rests: "This line carries the whole criterion.",
@@ -40,6 +40,7 @@ function PullResult({ before, pull }: { before: CheckedResult; pull: Pull }) {
           &ldquo;{backup.quote}&rdquo; <span className="font-sans text-sm not-italic text-ink-soft">(paragraph {backup.match.paragraph})</span>
         </p>
       )}
+      {pull.savedOn && <p className="mt-1 text-sm text-ink-soft">Saved answer from {pull.savedOn}, not a live one.</p>}
     </div>
   );
 }
@@ -184,7 +185,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
         const fresh: Record<string, Pull> = {};
         for (const before of report.results) {
           const after = res.after.find((a) => a.id === before.id);
-          if (after && wasPulled(before, res.removed)) fresh[before.id] = { removed: res.removed, after };
+          if (after && wasPulled(before, res.removed)) fresh[before.id] = { removed: res.removed, after, savedOn: res.savedOn };
         }
         setPulls((old) => ({ ...fresh, ...old }));
       } catch {
@@ -203,6 +204,11 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
   return (
     <section aria-labelledby="results-heading" className="grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
       <div>
+        {outcome.savedOn && (
+          <p className="mb-6 border-l-2 border-red-pen bg-paper px-4 py-3 text-[15px] leading-relaxed">
+            There&apos;s no live AI answer right now, so this is a real one it gave for this example on {outcome.savedOn}. The quotes were still checked against the draft just now. Your own draft needs the live AI.
+          </p>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-6 pb-5">
           <div className="max-w-sm">
             <h2 id="results-heading" className="font-serif text-3xl font-semibold">

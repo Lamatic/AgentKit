@@ -6,15 +6,16 @@ import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckedResult, type CheckReport } from "@/lib/verify";
 import { onOriginal, removeLine } from "@/lib/pull";
 import type { Range } from "@/lib/sentences";
+import { SAVED_ON, savedAnswer } from "@/lib/saved-run";
 import { clientKey, createRateLimiter, envLimit } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 
 // every check costs one LLM call on the owner's Lamatic credentials, so a public deploy
-// needs a limit. Both numbers can be changed with env vars.
+// needs a limit. 80 a day fits inside Lamatic's free plan (100 requests a day). Both numbers can be changed with env vars.
 const rateLimit = createRateLimiter({
   perClient: envLimit(process.env.CHECKS_PER_10_MIN, 5),
   windowMs: 10 * 60 * 1000,
-  globalPerDay: envLimit(process.env.CHECKS_PER_DAY, 200),
+  globalPerDay: envLimit(process.env.CHECKS_PER_DAY, 80),
 });
 
 export type CheckInput = {
@@ -33,6 +34,8 @@ export type CheckOutcome =
       summaryNote: string | null;
       priorities: string[];
       draftWords: number;
+      /** set when this is the saved answer for the example, with the date it was saved */
+      savedOn: string | null;
     }
   | { ok: false; error: string };
 
@@ -66,8 +69,20 @@ function readInput(input: CheckInput): Ready | Failed {
   return { ok: true, criteria: parsed.criteria, brief, draft };
 }
 
+type Payload = { brief: string; criteria: string; draft: string };
+type Answer = { ok: true; raw: Record<string, unknown>; savedOn: string | null };
+
+/** One answer from the flow. If there isn't one, the built-in example falls back to its saved answer. */
+async function runFlow({ criteria, brief, draft }: Ready): Promise<Answer | Failed> {
+  const payload = { brief: brief || "not provided", criteria: JSON.stringify(criteria), draft };
+  const live = await callFlow(payload);
+  if (live.ok) return live;
+  const saved = savedAnswer(payload);
+  return saved ? { ok: true, raw: saved, savedOn: SAVED_ON } : live;
+}
+
 /** Calls the flow once. Every call goes through here, so every call counts against the limits. */
-async function runFlow({ criteria, brief, draft }: Ready): Promise<{ ok: true; raw: Record<string, unknown> } | Failed> {
+async function callFlow(payload: Payload): Promise<Answer | Failed> {
   // checked before the limit, so a missing setting doesn't use up anyone's checks
   const flowId = process.env.RUBRIC_CHECK_FLOW_ID;
   if (!flowId) return { ok: false, error: "RUBRIC_CHECK_FLOW_ID is not set in apps/.env.local." };
@@ -85,12 +100,7 @@ async function runFlow({ criteria, brief, draft }: Ready): Promise<{ ok: true; r
   }
 
   try {
-    const raw = await executeFlow(flowId, {
-      brief: brief || "not provided",
-      criteria: JSON.stringify(criteria),
-      draft,
-    });
-    return { ok: true, raw };
+    return { ok: true, raw: await executeFlow(flowId, payload), savedOn: null };
   } catch (err) {
     // only messages written for students reach the browser, the rest stays in the server log
     console.error("rubric-check failed:", err instanceof Error ? err.message.slice(0, 300) : "unknown error");
@@ -130,6 +140,7 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
       `The AI's overall summary is hidden because ${overruled === 1 ? "one of its verdicts" : `${overruled} of its verdicts`} couldn't be confirmed against your draft. Go by the marking scheme instead.`,
     priorities: buildPriorities(report.results, priorities),
     draftWords: countWords(draft),
+    savedOn: answer.savedOn,
   };
 }
 
@@ -140,6 +151,7 @@ export type PullOutcome =
       removed: Range[];
       /** every criterion, checked again without that line */
       after: CheckedResult[];
+      savedOn: string | null;
     }
   | Failed;
 
@@ -158,5 +170,5 @@ export async function pullLine(input: CheckInput & { quote: string }): Promise<P
   const answer = await runFlow({ ...ready, draft: pulled.draft });
   if (!answer.ok) return answer;
   const report = checkResults(ready.criteria, unwrap(answer.raw.results), pulled.draft);
-  return { ok: true, removed: pulled.removed, after: onOriginal(report.results, ready.draft) };
+  return { ok: true, removed: pulled.removed, after: onOriginal(report.results, ready.draft), savedOn: answer.savedOn };
 }

@@ -56,7 +56,7 @@ Single flow. The app parses and validates the rubric and draft before calling it
   - Must follow the JSON schema; one result per criterion ID; quotes copied word for word; next steps describe what to do, not the wording to use; written in the draft's language.
 - Operational limits
   - One LLM call per check and one per pulled line, both counted against the limits; provider rate limits and latency apply. The app times out after 120 seconds.
-  - The app limits checks per visitor (default 5 every 10 minutes) and per day (default 200) in server memory. It has no authentication; add sign-in and a shared rate limit before a real public launch.
+  - The app limits checks per visitor (default 5 every 10 minutes) and per day (default 80) in server memory. It has no authentication; add sign-in and a shared rate limit before a real public launch.
 
 ## Integration Reference
 
@@ -71,7 +71,7 @@ Single flow. The app parses and validates the rubric and draft before calling it
 - `LAMATIC_API_KEY`: Lamatic API key (Studio → Settings → API Keys).
 - `RUBRIC_CHECK_FLOW_ID`: ID of the deployed `rubric-check` flow.
 - `CHECKS_PER_10_MIN` (optional): checks one visitor can run every 10 minutes, default 5.
-- `CHECKS_PER_DAY` (optional): checks everyone together can run per day, default 200.
+- `CHECKS_PER_DAY` (optional): checks everyone together can run per day, default 80.
 
 ## Quickstart
 1. Create and deploy the `rubric-check` flow in Lamatic Studio from `flows/rubric-check.ts` and the prompts in `prompts/`.

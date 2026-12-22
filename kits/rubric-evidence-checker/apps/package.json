@@ -14,7 +14,7 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "test": "node --experimental-strip-types --test lib/rubric.test.ts lib/verify.test.ts lib/priorities.test.ts lib/rate-limit.test.ts lib/pull.test.ts lib/code-node.test.ts",
+    "test": "node --experimental-strip-types --test lib/rubric.test.ts lib/verify.test.ts lib/priorities.test.ts lib/rate-limit.test.ts lib/pull.test.ts lib/code-node.test.ts lib/saved-run.test.ts",
     "eval": "node --experimental-strip-types --env-file=.env.local evals/run.ts",
     "build:code-node": "node scripts/build-code-node.mjs",
     "typecheck": "tsc --noEmit"
