@@ -2,3 +2,7 @@
 node_modules/
 .env
 .env.local
+
+# the repo ignores every "scripts" folder, but this kit needs its two
+!scripts/
+!apps/scripts/

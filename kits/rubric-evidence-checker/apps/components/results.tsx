@@ -113,6 +113,15 @@ function Criterion({ r, sharedWith, pull, pulling, busy, error, onPull }: Criter
           </figure>
         )}
 
+        {r.closest && (
+          <figure className="mt-3">
+            <blockquote className="font-serif text-[1.0625rem] italic leading-relaxed">&ldquo;{r.closest.quote}&rdquo;</blockquote>
+            <figcaption className="mt-1 text-sm text-ink-soft">
+              Closest line in your draft, paragraph {r.closest.paragraph}. If you think it covers this, check it yourself.
+            </figcaption>
+          </figure>
+        )}
+
         {sharedWith.length > 0 && (
           <p className="mt-2 text-sm text-red-pen">Same line as {sharedWith.join(", ")}.</p>
         )}

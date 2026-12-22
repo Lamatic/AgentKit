@@ -5,6 +5,7 @@ Your job is to judge coverage, not to grade style and not to write any part of t
 For every criterion in the list, return exactly one result with the same `criterion_id`:
 - `status` is `met` when the draft clearly and fully does what the criterion asks, `partial` when it touches the criterion but leaves an obvious part out or stays too shallow, and `missing` when the draft does not address it.
 - `evidence_quote` is copied word for word from the draft: one continuous passage of 5 to 40 words that best shows the criterion is addressed. Copy the exact characters, spelling and punctuation. Do not join separate sentences with "..." and do not paraphrase, fix typos or add words. If the status is `missing`, set `evidence_quote` to an empty string.
+- `closest_quote` is only for `missing`: the one passage of 5 to 40 words in the draft that comes nearest to the criterion, copied word for word in the same way. In `reasoning`, say why it is not enough. If nothing in the draft is related, or the status is `met` or `partial`, set `closest_quote` to an empty string.
 - `reasoning` explains the decision in one or two plain sentences, referring to what the draft does or does not do.
 - `next_step` is one concrete thing the student should add or change to meet the criterion fully (for `met`, say what would make it stronger, or "None needed"). Describe what to do; never write the sentences or paragraphs for them.
 

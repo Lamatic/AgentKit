@@ -18,7 +18,7 @@ I split the work so the LLM only does the part it's good at, and plain code does
 
 1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%" and "| 10".
 2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt and constitution don't let it write any part of the assignment.
-3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing.
+3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing. The same check also runs inside the Lamatic flow as a Code step, so anyone calling the flow without this app gets checked quotes too.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
 5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes that whole sentence out of the draft, runs the same check again, and tells you if the criterion **rests on that one line**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
 
@@ -30,16 +30,22 @@ The screenshot shows what happens when the model gets it wrong. I prepared the w
 
 When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%.
 
+For a **missing** criterion you see the closest line the AI found in your draft and why it isn't enough, so you can spot a wrong "missing". That line has to be really in your draft too, or it isn't shown.
+
 If two criteria lean on the same sentence, the app says so and shows how many marks are riding on it. It doesn't take marks away, because one sentence can fairly support two criteria, but a marker may want separate evidence.
 
 **Try to fool it**, at the bottom of the page, lets you play the AI: type any line as "evidence" for the example draft and see if the check accepts it. It's the same code as a real check with no AI call, so it works before you've set up any keys.
+
+## Where the idea for pulling a line comes from
+
+I didn't invent the test, I turned it into something a student can click. Research on explaining AI decisions checks a claimed reason by deleting it and seeing if the decision changes ([ERASER](https://arxiv.org/abs/1911.03429) calls this comprehensiveness). A 2026 paper, [EvidenceFlip](https://neurips.cc/virtual/2026/178352), did it to AI judges: the one judge it could score fully reacted correctly every time the decisive evidence was deleted, but often failed when the evidence was swapped for something else. That was digital forensics, not essays, so it's a reason to use deletion here, not proof that it works.
 
 ## Why I built it this way
 
 - **No evidence, no credit.** A rubric checker is only useful if you can trust its "met". Asking for an exact quote and checking it in code means the student can see the proof for themselves.
 - **Feedback, not ghostwriting.** Next steps say *what* to add ("name one concrete action, who does it and when"), never the actual sentences. That keeps it on the right side of academic integrity rules.
 - **Coverage, not a grade.** It tells you how much of the rubric your draft clearly addresses. It doesn't predict marks, because judging quality is the marker's job.
-- **One flow, kept simple.** One structured call keeps it fast and cheap, and the code around it does the checking.
+- **One flow, kept simple.** One structured call keeps it fast and cheap, and code does the checking. The app checks the answer again itself, so it still works if you leave the Code step out.
 - **The model doesn't get the last word on priorities.** "Fix these first" in `apps/lib/priorities.ts` only lists criteria the checker says still need work. The model's `top_priorities` set the order, and when it writes "C5: be specific" its wording is kept for that criterion. Free text with no criterion ID is dropped, because it can't be tied to a criterion (in testing the model also sent just "C4", "C5"). A criterion whose evidence was rejected says "check this one yourself" instead of reusing the advice the model wrote for its rejected verdict.
 - **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed. And if the checker overrules any of the AI's verdicts, the AI's overall summary is hidden, because it was written before the check and could still say the draft is ready.
 
@@ -66,9 +72,10 @@ If two criteria lean on the same sentence, the app says so and shows how many ma
 1. Create a new flow named `rubric-check`.
 2. Add an **API Request** trigger with this schema: `{ "brief": "string", "criteria": "string", "draft": "string" }`.
 3. Add a **Generate JSON** (Instructor LLM) node. Paste the system prompt from `prompts/rubric-check_instructor-llmnode-178_system_0.md`, the user prompt from `prompts/rubric-check_instructor-llmnode-178_user_1.md`, and the JSON schema from the `InstructorLLMNode_178` node in `flows/rubric-check.ts`. Pick your model.
-4. Map the **API Response** to `summary`, `results` and `top_priorities` from the Generate JSON node, as in `flows/rubric-check.ts`.
-5. **Check the node IDs.** Studio names nodes itself, so yours may not match mine. The user prompt reads `{{triggerNode_1.output.brief}}`, `{{triggerNode_1.output.criteria}}` and `{{triggerNode_1.output.draft}}`: if your API Request node has a different ID, replace all three `triggerNode_1` with it, otherwise the model gets empty inputs. Do the same in the response mapping if your Generate JSON node isn't `InstructorLLMNode_178`. Run Studio's test with the example input and check that the answer mentions your criteria.
-6. Deploy the flow and copy its Flow ID.
+4. Add a **Code** step after it, named `Verify Quotes`, and paste in `scripts/rubric-check_code-node-210_code.ts`. It's generated from `apps/lib/verify.ts` (run `npm run build:code-node` after changing that file; a test fails if you forget).
+5. Map the **API Response** to `summary`, `results` and `top_priorities` from the Generate JSON node, and `verified` and `coverage` from the Code step, as in `flows/rubric-check.ts`.
+6. **Check the node IDs.** Studio names nodes itself, so yours may not match mine. The user prompt reads `{{triggerNode_1.output.brief}}`, `{{triggerNode_1.output.criteria}}` and `{{triggerNode_1.output.draft}}`: if your API Request node has a different ID, replace all three `triggerNode_1` with it, otherwise the model gets empty inputs. Do the same in the response mapping if your Generate JSON node isn't `InstructorLLMNode_178`, and at the start of the Code step, which reads both. Run Studio's test with the example input and check that the answer mentions your criteria.
+7. Deploy the flow and copy its Flow ID.
 
 ### 2. Run the app
 
@@ -116,8 +123,9 @@ kits/rubric-evidence-checker/
 ├── lamatic.config.ts          # kit metadata and the rubric-check step
 ├── agent.md                   # agent identity and capabilities
 ├── constitutions/default.md   # academic integrity, accuracy and safety rules
-├── flows/rubric-check.ts      # API Request → Generate JSON → API Response
+├── flows/rubric-check.ts      # API Request → Generate JSON → Code → API Response
 ├── prompts/                   # system and user prompts for the LLM node
+├── scripts/                   # the Code step, generated from apps/lib/verify.ts
 ├── model-configs/             # model settings for the LLM node
 ├── assets/screenshot.png
 └── apps/                      # Next.js app
@@ -128,6 +136,7 @@ kits/rubric-evidence-checker/
     ├── lib/sentences.ts       # finds the whole sentence behind a quote
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
+    ├── scripts/               # builds the flow's Code step
     ├── evals/                 # five drafts with known answers, run with npm run eval
     ├── lib/*.test.ts          # unit tests (node --test)
     ├── lib/lamatic-client.ts  # server-only Lamatic GraphQL client
