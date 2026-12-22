@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { pullLine, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
 import { judgePull, wasPulled, type PullVerdict } from "@/lib/pull";
-import type { Range } from "@/lib/sentences";
+import { sentenceRanges, type Range } from "@/lib/sentences";
 import { awardedMarks, STATUS, STATUS_ORDER } from "@/lib/status";
 import type { CheckedResult } from "@/lib/verify";
 import { HighlightedDraft } from "./highlighted-draft";
@@ -14,9 +14,9 @@ type Success = Extract<CheckOutcome, { ok: true }>;
 type Pull = { removed: Range[]; after: CheckedResult; savedOn: string | null };
 
 const PULL_HEADING: Record<PullVerdict, string> = {
-  rests: "This line carries the whole criterion.",
-  weaker: "This criterion leans on this line.",
-  holds: "This criterion holds without this line.",
+  rests: "This criterion rests on that passage alone.",
+  weaker: "This criterion leans on that passage.",
+  holds: "This criterion holds without that passage.",
   unclear: "The second check didn't give a clear answer.",
 };
 
@@ -28,12 +28,14 @@ function pullDetail(verdict: PullVerdict, before: CheckedResult, after: CheckedR
 }
 
 /** What happened to a criterion when its line was taken out. */
-function PullResult({ before, pull }: { before: CheckedResult; pull: Pull }) {
+function PullResult({ before, pull, draft }: { before: CheckedResult; pull: Pull; draft: string }) {
+  const taken = sentenceRanges(draft).filter((s) => pull.removed.some((r) => r.start <= s.start && s.end <= r.end)).length;
   const verdict = judgePull(before.status, pull.after);
   const backup = verdict === "weaker" || verdict === "holds" ? pull.after : null;
   return (
     <div className="mt-3 border-l-2 border-red-pen pl-4 text-[15px] leading-relaxed">
-      <p className="font-medium">{PULL_HEADING[verdict]}</p>
+      <p className="text-sm text-ink-soft">Checked again without {taken === 1 ? "1 sentence" : `${taken} sentences`} of your draft.</p>
+      <p className="mt-1 font-medium">{PULL_HEADING[verdict]}</p>
       <p className="mt-1 text-ink-soft">{pullDetail(verdict, before, pull.after)}</p>
       {backup && (
         <p className="mt-1 font-serif text-[1.0625rem] italic">
@@ -70,6 +72,7 @@ function ScoreCircle({ percent }: { percent: number }) {
 
 type CriterionProps = {
   r: CheckedResult;
+  draft: string;
   sharedWith: string[];
   pull: Pull | undefined;
   /** this criterion's line is being pulled right now */
@@ -80,7 +83,7 @@ type CriterionProps = {
   onPull: () => void;
 };
 
-function Criterion({ r, sharedWith, pull, pulling, busy, error, onPull }: CriterionProps) {
+function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }: CriterionProps) {
   const s = STATUS[r.status];
   const got = awardedMarks(r);
   return (
@@ -92,9 +95,12 @@ function Criterion({ r, sharedWith, pull, pulling, busy, error, onPull }: Criter
             <span className="mr-2 text-ink-soft">{r.id}</span>
             {r.criterion}
           </p>
-          {got !== null && (
-            <p className="shrink-0 font-serif text-lg tabular-nums text-red-pen" aria-label={`${fmt(got)} of ${r.marks} marks`}>
-              {fmt(got)}
+          {r.marks !== null && (
+            <p
+              className="shrink-0 font-serif text-lg tabular-nums text-red-pen"
+              aria-label={got === null ? `Not assessed, out of ${r.marks} marks` : `${fmt(got)} of ${r.marks} marks`}
+            >
+              {got === null ? "–" : fmt(got)}
               <span className="text-ink-soft">/{r.marks}</span>
             </p>
           )}
@@ -140,7 +146,7 @@ function Criterion({ r, sharedWith, pull, pulling, busy, error, onPull }: Criter
         )}
         <div aria-live="polite">
           {error && <p className="mt-2 text-sm text-red-pen">{error}</p>}
-          {pull && <PullResult before={r} pull={pull} />}
+          {pull && <PullResult before={r} pull={pull} draft={draft} />}
         </div>
 
         {r.note && <p className="mt-3 text-sm text-red-pen">{r.note}</p>}
@@ -206,7 +212,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
       <div>
         {outcome.savedOn && (
           <p className="mb-6 border-l-2 border-red-pen bg-paper px-4 py-3 text-[15px] leading-relaxed">
-            There&apos;s no live AI answer right now, so this is a real one it gave for this example on {outcome.savedOn}. The quotes were still checked against the draft just now. Your own draft needs the live AI.
+            This is a saved answer, not a live one. The AI gave it for this example on {outcome.savedOn}, and it&apos;s shown when the AI can&apos;t be reached, isn&apos;t set up, or has hit its limit of checks. The quotes were still checked against the draft just now. Your own draft needs the live AI.
           </p>
         )}
         <div className="flex flex-wrap items-end justify-between gap-6 pb-5">
@@ -221,10 +227,12 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
                 : "Each criterion counts the same, since not all of them have marks. Partial counts half."}
             </p>
           </div>
-          <div className="text-center">
-            <ScoreCircle percent={coverage.percent} />
-            <p className="mt-1 text-sm text-ink-soft">of the rubric covered, not a grade</p>
-          </div>
+          {coverage.percent !== null && (
+            <div className="text-center">
+              <ScoreCircle percent={coverage.percent} />
+              <p className="mt-1 text-sm text-ink-soft">of the rubric covered, not a grade</p>
+            </div>
+          )}
         </div>
 
         <div className="overflow-hidden rounded-md border border-line shadow-[0_1px_0_var(--line),0_8px_24px_-12px_rgb(27_42_74/0.25)]">
@@ -252,6 +260,11 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
 
       <div>
         <h2 className="font-serif text-3xl font-semibold">Marking scheme</h2>
+        {coverage.counts.not_assessed > 0 && (
+          <p className="mt-4 border-l-2 border-red-pen pl-4 text-[15px] leading-relaxed">
+            The score is incomplete. {coverage.counts.not_assessed === 1 ? "1 criterion" : `${coverage.counts.not_assessed} criteria`} got no usable answer and {coverage.counts.not_assessed === 1 ? "counts" : "count"} as nothing. Run the check again for a full one.
+          </p>
+        )}
         {coverage.counts.unverified > 0 && (
           <p className="mt-4 border-l-2 border-red-pen pl-4 text-[15px] leading-relaxed">
             {coverage.counts.unverified === 1
@@ -266,7 +279,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
         ))}
         {canPull && (
           <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-            Pull a line to check your draft again without it and see if the criterion still stands. Each pull uses one of your checks. It&apos;s one more AI answer, so take it as a hint, not proof.
+            Pull a line to check your draft again without the sentences it&apos;s in, and see if the criterion still stands. Each pull uses one of your checks. It&apos;s one more AI answer, so take it as a hint, not proof.
           </p>
         )}
         <ol className="mt-2">
@@ -274,6 +287,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
             <Criterion
               key={r.id}
               r={r}
+              draft={input.draft}
               sharedWith={report.shared.find((s) => s.ids.includes(r.id))?.ids.filter((id) => id !== r.id) ?? []}
               pull={pulls[r.id]}
               pulling={pulling && target === r.id}

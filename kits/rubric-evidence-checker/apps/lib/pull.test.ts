@@ -28,6 +28,8 @@ test("sentences are split without breaking on abbreviations, initials or wrapped
   assert.deepEqual(lines("J. Smith agreed. We used tools, e.g. Trello."), ["J. Smith agreed.", "We used tools, e.g. Trello."]);
   assert.deepEqual(lines("This sentence was\nwrapped by a PDF. Next one."), ["This sentence was\nwrapped by a PDF.", "Next one."]);
   assert.deepEqual(lines("A heading\n\nthen a paragraph."), ["A heading", "then a paragraph."]);
+  assert.equal(lines("Sleep gets shorter when phones are used in bed, says a study by\nSmith that followed 900 students.").length, 1);
+  assert.deepEqual(lines("What we did\nWe tested it."), ["What we did", "We tested it."]);
 });
 
 test("pulling a quote removes its whole sentence and nothing else", () => {

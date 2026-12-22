@@ -45,7 +45,8 @@ export type CheckedResult = {
 
 export type Coverage = {
   /** 0-100. weighted by marks if every criterion has marks, otherwise all count the same */
-  percent: number;
+  /** null when nothing could be assessed, so there is no score to show */
+  percent: number | null;
   weighted: boolean;
   counts: Record<FinalStatus, number>;
 };
@@ -106,7 +107,9 @@ export function normalizeWithMap(text: string): { norm: string; map: number[]; e
         ends.push(index + segment.length);
       }
     };
-    for (const ch of plain.normalize("NFKC").toLowerCase()) {
+    // "10⁵" isn't "105", so a raised digit after a number stays as it is
+    const power = /[⁰¹²³⁴-⁹]/.test(plain) && /[\d⁰¹²³⁴-⁹]$/.test(norm);
+    for (const ch of (power ? plain : plain.normalize("NFKC")).toLowerCase()) {
       if (!/\s/.test(ch)) add(ch);
       else if (!lastWasSpace) add(" ");
       lastWasSpace = /\s/.test(ch);
@@ -179,10 +182,35 @@ function wholeWords(hay: string, at: number, needle: string): boolean {
   return true;
 }
 
+/**
+ * One word or number with everything that belongs to it: "can't", "non-smokers" (also split over two
+ * lines), "9.6", "1,500", "3/4", "-5", "£20" and "20%". An em dash isn't part of a word.
+ */
+const TOKEN = (() => {
+  const char = "[\\p{L}\\p{N}\\p{M}]";
+  const sign = `(?:(?<!${char}|\\.)[-+±−–.<>≤≥~$€£¥₹]{1,3}(?=\\p{N}))?`;
+  const joins = [
+    `['’‛′＇‐‑_\\u200b-\\u200d\\u2060\\ufeff\\u00ad-]+(?=${char})`,
+    "(?<=\\p{L})-[ \\t]*\\r?\\n[ \\t]*(?=\\p{L})",
+    "(?<=\\p{N})[.,:/–−](?=\\p{N})",
+  ].join("|");
+  return new RegExp(`${sign}${char}+(?:(?:${joins})${char}+)*(?:(?<=\\p{N})[ \\t]?[%‰°])?`, "gu");
+})();
+
+/**
+ * Marks every position inside a word or number. A quote can't start or end there, because cutting one
+ * can flip what it says: "the team can" isn't what "the team can't" says.
+ */
+function insideTokens(draft: string): Uint8Array {
+  const inside = new Uint8Array(draft.length + 1);
+  for (const { index, 0: token } of draft.matchAll(TOKEN)) inside.fill(1, index + 1, index + token.length);
+  return inside;
+}
+
 type Reading = ReturnType<typeof normalizeWithMap> & { clean: (quote: string) => string };
 
 /** The draft prepared for searching, so 25 quotes don't mean preparing a long draft 25 times. */
-export type DraftIndex = { readings: (() => Reading)[]; paragraphs: number[] };
+export type DraftIndex = { readings: (() => Reading)[]; paragraphs: number[]; inside: Uint8Array };
 
 export function indexDraft(draft: string): DraftIndex {
   const reading = (clean: (s: string) => string) => {
@@ -191,6 +219,7 @@ export function indexDraft(draft: string): DraftIndex {
   };
   return {
     paragraphs: paragraphStarts(draft),
+    inside: insideTokens(draft),
     // the plain text first. The other two are the same words, read without what a paste added
     readings: [reading((s) => s), reading((s) => withoutPasteMarks(s, false)), reading((s) => withoutPasteMarks(s, true))],
   };
@@ -207,8 +236,9 @@ export function findAll(index: DraftIndex, quote: string): { start: number; end:
       let at = norm.indexOf(needle);
       while (at !== -1) {
         // a hit that cuts a word is skipped, a later one might be whole
-        const whole = wholeWords(norm, at, needle);
-        if (whole) hits.push({ start: map[at], end: ends[at + needle.length - 1] });
+        const hit = { start: map[at], end: ends[at + needle.length - 1] };
+        const whole = wholeWords(norm, at, needle) && !index.inside[hit.start] && !index.inside[hit.end];
+        if (whole) hits.push(hit);
         at = norm.indexOf(needle, whole ? at + needle.length : at + 1);
       }
       if (hits.length > 0) return hits;
@@ -235,7 +265,7 @@ export function toModelStatus(value: unknown): ModelStatus | null {
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const wordCount = (s: string) => (withoutPasteMarks(s, false).replaceAll(BLANK, "").match(/\S+/g) ?? []).length;
+const wordCount = (s: string) => (withoutPasteMarks(s, false).replaceAll(BLANK, "").match(/\S*[\p{L}\p{N}]\S*/gu) ?? []).length;
 
 export function checkResults(criteria: Criterion[], raw: unknown, draft: string): CheckReport {
   const index = indexDraft(draft);
@@ -372,6 +402,7 @@ export function computeCoverage(results: CheckedResult[]): Coverage {
     total += w;
     earned += w * SCORE[r.status];
   }
-  const percent = total > 0 ? Math.round((earned / total) * 100) : 0;
+  // no score at all is honest when nothing was assessed. 0% would say the draft covers nothing
+  const percent = counts.not_assessed < results.length ? Math.round((earned / total) * 100) : null;
   return { percent, weighted, counts };
 }

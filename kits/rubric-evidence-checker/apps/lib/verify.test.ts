@@ -131,7 +131,7 @@ test("coverage is unweighted when any criterion has no marks", () => {
   );
   assert.equal(report.coverage.weighted, false);
   assert.equal(report.coverage.percent, 50);
-  assert.equal(computeCoverage([]).percent, 0);
+  assert.equal(computeCoverage([]).percent, null);
 });
 
 test("emoji before a quote don't shift the highlight", () => {
@@ -269,4 +269,68 @@ test("a missing criterion shows the closest line, only if it's real, and still e
   for (const bad of ["I wrote a full plan for next time", "speak up earlier", "", undefined, 7]) {
     assert.equal(check(bad).results[0].closest, undefined);
   }
+});
+
+test("a quote can't be cut inside a word or number, because that can flip what it says", () => {
+  const cuts: [string, string][] = [
+    ["We think the team can't finish the work on time.", "We think the team can"],
+    ["We think the team can’t finish the work on time.", "We think the team can"],
+    ["Only non-smokers were included in the study.", "smokers were included in the study"],
+    ["Only non-smokers were included in the study.", "-smokers were included in the study"],
+    ["Only non-\nsmokers were included in the study.", "smokers were included in the study"],
+    ["The graph gave 9.6 metres per second squared.", "6 metres per second squared"],
+    ["The survey reached a total of 1,500 people.", "The survey reached a total of 1"],
+    ["The survey reached a total of 1,500 people.", "The survey reached a total of 1,"],
+    ["The sample was cooled to -5 degrees at the start.", "5 degrees at the start"],
+    ["The sample was cooled to −5 degrees at the start.", "5 degrees at the start"],
+    ["Our sales went up by 20% in one year.", "Our sales went up by 20"],
+    ["About 3/4 of students said they agree.", "4 of students said they agree"],
+    ["It took between 5–10 minutes for each person.", "10 minutes for each person"],
+  ];
+  for (const [text, quote] of cuts) assert.equal(findQuote(text, quote).found, false, `${quote} | ${text}`);
+});
+
+test("whole quotes next to dashes, quote marks and numbers still match", () => {
+  const fine: [string, string][] = [
+    ["We think the team can't finish the work on time.", "the team can’t finish the work"],
+    ["Only non-smokers were included in the study.", "non-smokers were included"],
+    ["It took 5-10 minutes for each person.", "took 5–10 minutes for each"],
+    ["The result was clear—five of us agreed on it.", "five of us agreed on it"],
+    ["The result was clear – five of us agreed on it.", "five of us agreed on it"],
+    ["She said 'we planned it early' and left.", "we planned it early"],
+    ["The students' work was marked twice.", "work was marked twice"],
+    ["The gradient was 9.6. Then we stopped the clock.", "The gradient was 9.6"],
+    ["The gradient was 9.6. Then we stopped the clock.", "Then we stopped the clock"],
+    ["Our sales went up by 20% in one year.", "sales went up by 20%"],
+    ["It fell to -5 degrees at the start.", "fell to -5 degrees at"],
+    ["1. We planned the tables first.\n2.We tested every build.", "We tested every build"],
+    ["- 5 people joined the first call.", "5 people joined the first call"],
+  ];
+  for (const [text, quote] of fine) assert.equal(findQuote(text, quote).found, true, `${quote} | ${text}`);
+});
+
+test("a raised digit isn't the same number written flat", () => {
+  assert.equal(findQuote("There were 10⁵ cells per dish.", "There were 105 cells per dish").found, false);
+  assert.equal(findQuote("There were 10⁵ cells per dish.", "There were 10⁵ cells per dish").found, true);
+  assert.equal(findQuote("We measured the CO₂ level each day.", "measured the CO2 level each day").found, true);
+});
+
+test("dashes alone aren't words, so they can't be evidence", () => {
+  const [r] = checkResults(
+    [{ id: "C1", criterion: "Explains the method", marks: 10 }],
+    [{ criterion_id: "C1", status: "met", evidence_quote: "— — — —" }],
+    "We planned it well. — — — — Then we tested it.",
+  ).results;
+  assert.equal(r.status, "unverified");
+});
+
+test("a broken answer gives no score instead of 0%", () => {
+  const criteria = [
+    { id: "C1", criterion: "Explains the method", marks: 10 },
+    { id: "C2", criterion: "Names the tools", marks: 10 },
+  ];
+  assert.equal(checkResults(criteria, "not json", "We planned it well.").coverage.percent, null);
+  const half = checkResults(criteria, [{ criterion_id: "C1", status: "met", evidence_quote: "We planned it all well" }], "We planned it all well.");
+  assert.equal(half.coverage.percent, 50);
+  assert.equal(half.coverage.counts.not_assessed, 1);
 });

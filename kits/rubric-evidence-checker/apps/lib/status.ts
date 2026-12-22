@@ -36,9 +36,12 @@ export const STATUS: Record<FinalStatus, { label: string; pen: "tick" | "half" |
 
 export const STATUS_ORDER: FinalStatus[] = ["met", "partial", "missing", "unverified", "not_assessed"];
 
-/** Marks a criterion earns, using the same rule as the coverage score: met is full marks, partial is half. */
+/**
+ * Marks a criterion earns, using the same rule as the coverage score: met is full marks, partial is half.
+ * Null if it has no marks, or if it wasn't assessed, since 0 would look like a verdict.
+ */
 export function awardedMarks(r: Pick<CheckedResult, "status" | "marks">): number | null {
-  if (r.marks === null) return null;
+  if (r.marks === null || r.status === "not_assessed") return null;
   if (r.status === "met") return r.marks;
   if (r.status === "partial") return r.marks / 2;
   return 0;
