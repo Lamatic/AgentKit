@@ -1,4 +1,4 @@
-/** Runs the cases through the real deployed flow: `npm run eval`. Ten calls on your Lamatic credentials. */
+/** Runs the cases through the real deployed flow: `npm run eval`. Twenty calls on your Lamatic credentials. */
 
 import { executeFlow, unwrap } from "../lib/lamatic-client.ts";
 import { judgePull, onOriginal, removeLine } from "../lib/pull.ts";
