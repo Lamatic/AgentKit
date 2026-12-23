@@ -1,0 +1,48 @@
+# Metric Root-Cause Agent
+
+Business users can see that revenue fell, but finding out why usually needs SQL. Pick two months, ask the question, and the agent compares them and names the main cause with figures.
+
+Unlike retrieval (RAG) kits, the answer comes from SQL aggregations on a live database.
+
+## How it works
+Month check → three read-only drill-down queries → LLM explanation. See `agent.md`.
+
+## Setup
+
+### 1. Database (any Postgres, for example Neon)
+Run as the database owner, choosing your own password:
+
+```sql
+CREATE ROLE lamatic_reader LOGIN PASSWORD 'choose-a-strong-password';
+ALTER ROLE lamatic_reader SET statement_timeout = '5s';
+```
+
+Then run all of `db/schema.sql`, followed by all of `db/seed.sql`.
+**`schema.sql` drops and recreates the `orders`, `products` and `regions` tables.**
+
+### 2. Lamatic
+Import or recreate the flow in `flows/`, add your own Postgres credential (user `lamatic_reader`, SSL `require`) and model credential, then deploy.
+
+### 3. App
+```bash
+cd apps
+cp .env.example .env.local   # fill in your values
+npm install
+npm run dev
+```
+Open http://localhost:3000.
+
+## Demo data
+Synthetic sales for January to June 2026, using days 1–28 of each month, with two planted causes:
+
+| Compare | Expected finding |
+|---|---|
+| 2026-03 vs 2026-02 | West, Electronics, Retail sales collapse (about 237,000 to 29,000) |
+| 2026-06 vs 2026-05 | Desk discount of 35%: revenue falls while units stay flat |
+
+## Limitations
+- The queries are written for this schema. Adapt them for other databases.
+- It compares two months. It does not forecast, and has no profit, cost or customer data.
+- The drill-down returns the six biggest drops, so it is weak on explaining growth.
+- The explanation is written by an LLM. Check important figures against the database.
+- Month values are inserted into the queries as text. The format check stops ordinary bad input but is not full protection against injection. Use a read-only user and do not expose the flow publicly without stronger validation.

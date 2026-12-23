@@ -1,0 +1,5 @@
+body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+label { display: block; margin: 12px 0; }
+textarea { width: 100%; box-sizing: border-box; }
+input, textarea, button { font: inherit; padding: 8px; }
+p { line-height: 1.6; white-space: pre-wrap; }
