@@ -53,8 +53,8 @@ const PART_OF_SENTENCE = /\b(?:by|to|of|than|at|about|around|over|under|nearly|a
 // "Minimum sources: 3" asks for something, it isn't worth 3 marks
 const ASKS_FOR_A_NUMBER = /\b(?:min(?:imum)?|max(?:imum)?|number of|word count)\b[^:]*:?\s*$/i;
 
-// a whole line or table cell that is only marks: "25 pts", "/10", "(10 marks)". A bare number only counts in a table
-const ONLY_MARKS = new RegExp(String.raw`^[([]?\s*(?:up to\s+)?(?:(?:\/|out of)\s*${NUMBER}\s*${UNIT}?|${NUMBER}\s*${UNIT})\.?\s*[)\]]?$`, "i");
+// a whole line or table cell that is only marks: "25 pts", "/10", "(10 marks)", "Weight 15%". A bare number only counts in a table
+const ONLY_MARKS = new RegExp(String.raw`^(?:weight(?:ing)?[\s:]+)?[([]?\s*(?:up to\s+)?(?:(?:\/|out of)\s*${NUMBER}\s*${UNIT}?|${NUMBER}\s*${UNIT})\.?\s*[)\]]?$`, "i");
 const ONLY_NUMBER = new RegExp(String.raw`^(?:up to\s+)?${NUMBER}$`, "i");
 
 const TRAILING_SEPARATORS = /[\s\-–—|:,;.]+$/;

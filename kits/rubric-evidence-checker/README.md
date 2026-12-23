@@ -18,7 +18,7 @@ Asking a chatbot "does my essay meet this rubric?" doesn't really fix it. It usu
 
 I split the work so the LLM only does the part it's good at, and plain code does the rest.
 
-1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%", "/10", "Method: 10", marks on the next line, and tables with one row per criterion. The list shows up under the box as you type, so you can see what was understood before you use a check.
+1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%", "/10", "Method: 10", marks on the next line, and tables with one row per criterion. The list shows up under the box as you type. You can remove rows and fix marks there before you use a check.
 2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt tells it not to write any part of the assignment.
 3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. A quote can't be cut inside a word or number either, and it can't leave out a "not" right next to it, because "the team can" isn't what "the team can't finish" says. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything, the criterion becomes **unverified** and gets nothing. The same check also runs inside the Lamatic flow as a Code step, so anyone calling the flow without this app gets checked quotes too.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
@@ -54,13 +54,13 @@ I didn't invent the test, I turned it into something a student can click. Resear
 ## Limitations
 
 - Quote matching is strict on wording. If the model quotes a sentence with a small change (like fixing a typo), it won't match and that criterion shows as unverified. I'd rather it under-credit than over-credit a student.
-- A real quote can still be out of context. "We used a control group" is really in "It is not true that we used a control group". That's why the quote is highlighted inside your draft: read the sentence around it.
+- A real quote can still be out of context. "We used a control group" is really in "It is not true that we used a control group". The same goes for a quote that runs over a paragraph break, or for text you marked as ~~struck through~~. That's why the quote is highlighted inside your draft: read the sentence around it.
 - A real quote proves the criterion is *addressed*, not that it's done *well*. Met vs partial is still the model's call, so the reason is shown next to each one.
 - Pulling a line is one more AI answer, and the model can change its mind between runs. Treat the result as a hint about where your draft is thin, not proof.
 - If the AI joins several real passages with "...", the app checks each piece and shows the longest. It can't check that the joined version means what you meant.
 - Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note.
 - Words are counted by the spaces between them, so drafts in Chinese, Japanese or Thai won't get credit.
-- Not every rubric can be read. PDF tables that lose their columns, weights like "x 0.25" and rubrics that only list grade bands come out wrong. Look at the list under the rubric box, and if it's off, type one criterion per line.
+- Pasted rubrics are often read with mistakes, so check the list before you run it. I tried 20 rubrics published by schools and universities that the parser wasn't built on: 2 came out exactly right, and 10 had every real criterion with at most 3 stray rows (titles, headers) to remove. The layouts were rebuilt from the web pages, so a paste from Word or a PDF can be worse. You can remove rows and fix marks under the rubric box.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
 - Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 

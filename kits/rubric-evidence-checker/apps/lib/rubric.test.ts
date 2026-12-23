@@ -154,6 +154,7 @@ test("a number that belongs to the sentence stays in it", () => {
 
 test("marks on the line under a criterion belong to it", () => {
   assert.deepEqual(read("Writing Exercise Rubric\nArgument\n25 pts\nEvidence\n35 pts\nTotal Points: 60 out of 60"), [["Argument", 25], ["Evidence", 35]]);
+  assert.deepEqual(read("Argument\nWeight 15.00%\nEvidence\nWeight 5.00%"), [["Argument", 15], ["Evidence", 5]]);
 });
 
 test("a table gives one criterion per row, with what the best level looks like", () => {
