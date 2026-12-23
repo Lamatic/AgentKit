@@ -30,7 +30,7 @@ Your draft comes back marked like an exam script: the verified evidence highligh
 
 The screenshot shows what happens when the model gets it wrong. I prepared the wrong answer by hand to show the check working. It's the built-in example (**Try an example** in the app), with a model answer that claims the draft links to the course reading and quotes *"As Tuckman's model suggests…"*. That sentence isn't in the draft, so the app marks it unverified, doesn't give it the 20 marks, and tells the student to check it themselves. Coverage ends up at 70% instead of a fake 90%. It also shows C5's line pulled: with that sentence gone, nothing else in the draft covers the action plan. This check runs on every real answer, and `apps/lib/verify.test.ts` tests it with fixed inputs.
 
-When I ran the deployed flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%. That real answer is saved in `apps/lib/saved-run.ts`. If the AI is down, the limit is used up or you haven't added keys yet, **Try an example** and its pulls show the saved answer, clearly labelled. Your own text never gets a saved answer.
+When I ran the flow for real (Gemini 3.5 Flash Lite) on the same example, it behaved properly: all five quotes were found word for word, the course-reading criterion came back as missing, and coverage was again 70%. That real answer is saved in `apps/lib/saved-run.ts`. If the AI is down, the limit is used up or you haven't added keys yet, **Try an example** and its pulls show the saved answer, clearly labelled. Your own text never gets a saved answer.
 
 For a **missing** criterion you see the closest line the AI found in your draft and why it isn't enough, so you can spot a wrong "missing". That line has to be really in your draft too, or it isn't shown.
 
@@ -120,7 +120,7 @@ I wrote 16 short drafts and their right answers before running them. Some are tr
 | Credit given for something missing (before any pull) | 0 | 0 | 0 |
 | Pulls that matched mine | 8 of 13 | 10 of 13 | 12 of 15 |
 
-- **What changed.** The first version quoted whole paragraphs, so a pull took out too much, and it gave partial credit to lines that were only on the same topic. Now the prompt asks for the single strongest sentence and says the same topic isn't enough. I picked the wording on two other drafts and kept the three newer ones out of it.
+- **What changed.** The first version quoted whole paragraphs, so a pull took out too much, and it gave partial credit to lines that were only on the same topic. Now the prompt asks for the single strongest sentence and says the same topic isn't enough. The 13 drafts showed me what to fix, I picked the wording on two others, and I kept the three newer ones out of choosing it.
 - **Pulls are a hint, not proof.** 6 of the 28 didn't match. Three times the verdict was harsher than mine, and three times the AI gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
 - **The three wrong verdicts in the first version were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app gave no marks for those criteria, and the status reader now copes with it.
 
@@ -159,7 +159,7 @@ kits/rubric-evidence-checker/
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
     ├── scripts/               # builds the flow's Code step
-    ├── evals/                 # 13 drafts with known answers, run with npm run eval
+    ├── evals/                 # 16 drafts with known answers, run with npm run eval
     ├── lib/*.test.ts          # unit tests (node --test)
     ├── lib/lamatic-client.ts  # calls the flow with the Lamatic SDK, on the server only
     ├── app/fonts/             # Fira Sans and Crimson Text, bundled (SIL Open Font License)
