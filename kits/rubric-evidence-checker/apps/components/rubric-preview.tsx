@@ -113,7 +113,7 @@ export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
       {!parsed.ok && <p className="text-red-pen">{parsed.error}</p>}
       <p className="text-ink-soft">
         {marked > 0 && marked < criteria.length && "Some have no marks, so they will all count the same. "}
-        Check this before you run it. Remove rows that aren&apos;t criteria and fix the marks.
+        Each row is one criterion, a point you get marks for. Remove rows that aren&apos;t, and fix the marks if they&apos;re wrong.
       </p>
       <ol className="mt-2 max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line bg-paper pl-3">
         {rows.map((c) => (

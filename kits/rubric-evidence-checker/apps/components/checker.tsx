@@ -107,7 +107,7 @@ export function Checker() {
             <label className="block">
               <span className="font-medium">Rubric</span>
               <span className="block text-sm text-ink-soft">
-                One criterion per line. Marks like &quot;(10 marks)&quot;, &quot;[10]&quot; or &quot;20%&quot; are picked up.
+                The list your teacher marks from. Put one point on each line, with its marks if you have them, like &quot;(10 marks)&quot; or &quot;20%&quot;.
               </span>
               <textarea
                 className={`${box} h-56`}
@@ -139,11 +139,12 @@ export function Checker() {
               <span className="font-medium">
                 Assignment brief <span className="font-normal text-ink-soft">(optional)</span>
               </span>
+              <span className="block text-sm text-ink-soft">The question or task your teacher set.</span>
               <textarea
                 className={`${box} h-28`}
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
-                placeholder="The question or task you were set"
+                placeholder="Write a 500-word essay about..."
               />
               <TooLong length={brief.length} max={LIMITS.maxBriefChars} />
             </label>
@@ -154,6 +155,7 @@ export function Checker() {
               <span className="font-medium">Your draft</span>
               <span className="text-sm tabular-nums text-ink-soft">{words.toLocaleString("en-US")} words</span>
             </span>
+            <span className="block text-sm text-ink-soft">What you&apos;ve written so far.</span>
             <textarea
               className="ruled mt-2 block h-[26rem] w-full resize-y rounded-md border border-line font-serif text-[1.125rem] text-ink placeholder:text-ink-soft/70 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
               value={draft}
@@ -178,7 +180,7 @@ export function Checker() {
             onClick={loadSample}
             // loading the example mid-check would let the old result land on top of it
             disabled={pending}
-            className="min-h-11 rounded-md px-2 font-medium text-ink underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink disabled:cursor-wait disabled:opacity-50"
+            className="min-h-11 rounded-md border border-ink px-5 py-2.5 font-medium text-ink transition-colors hover:bg-paper disabled:cursor-wait disabled:opacity-50"
           >
             Try an example
           </button>

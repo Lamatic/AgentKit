@@ -150,7 +150,7 @@ function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }:
             onClick={() => !busy && onPull()}
             aria-disabled={busy}
             aria-label={`Pull this line and check ${r.id} without it`}
-            className="mt-2 min-h-11 text-sm font-medium underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
+            className="mt-3 min-h-11 rounded-md border border-ink px-4 py-2 text-sm font-medium transition-colors hover:bg-paper aria-disabled:cursor-wait aria-disabled:opacity-50"
           >
             {pulling ? "Checking without this line…" : "Pull this line"}
           </button>
@@ -290,7 +290,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
         ))}
         {canPull && (
           <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-            Pull a line to check your draft again without the sentences it&apos;s in, and see if the criterion still stands. Each pull uses one of your checks. It&apos;s one more AI answer, so take it as a hint, not proof.
+            <span className="font-medium text-ink">Test the proof.</span> Press &quot;Pull this line&quot; under a criterion. The app checks your draft again without the sentences that line is in, and tells you if the criterion still stands. Each pull uses one of your checks. It&apos;s one more AI answer, so take it as a hint, not proof.
           </p>
         )}
         <ol className="mt-2">
