@@ -60,3 +60,9 @@ test("nothing to fix gives an empty list, and never more than three items", () =
   assert.equal(out.length, 3);
   assert.equal(new Set(out).size, 3);
 });
+
+test("a priority that only repeats the criterion gets the next step instead", () => {
+  assert.deepEqual(buildPriorities([results[1]], ["C4: Links to the course reading."]), [
+    "Links to the course reading: Name one idea from the reading and apply it.",
+  ]);
+});

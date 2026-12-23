@@ -131,6 +131,8 @@ test("reads marks the way real rubrics write them", () => {
     ["Introduction (25% of grade)", "Introduction", 25],
     ["Introduction 5-10 marks", "Introduction", 10],
     ["Conclusión (2 puntos)", "Conclusión", 2],
+    ["Introduction (200 words, 10 marks)", "Introduction", 10],
+    ["Method (5): says how it was done", "Method: says how it was done", 5],
     ["Analysis: 7,5 puntos", "Analysis", 7.5],
     ["Responded to feedback\tup to 6", "Responded to feedback", 6],
   ];
@@ -157,6 +159,8 @@ test("marks on the line under a criterion belong to it", () => {
 test("a table gives one criterion per row, with what the best level looks like", () => {
   const points = "Category\tExcellent\tPoor\tPoints\nFeatures\tDefines three levels\tUnclear\t5\nTimeline\tHas dates\tNo dates\t3\nTotal\t\t\t8";
   assert.deepEqual(read(points), [["Features: Defines three levels", 5], ["Timeline: Has dates", 3]]);
+  const levels = "Features\t5 pts: Clear\t3 pts: Unclear\nTimeline\t4 pts: Has dates\t0 pts: None";
+  assert.deepEqual(read(levels), [["Features", 5], ["Timeline", 4]]);
   const header = "\t0 to 16 points\t17 to 25 points\nContent\tMany problems\tNo problems";
   assert.deepEqual(read(header), [["Content: No problems", 25]]);
 });
@@ -165,10 +169,11 @@ test("bullets under a criterion with marks explain it, and subtotals aren't coun
   assert.deepEqual(read("Code (40 points)\n- Complete\n- Readable\nReport (20 points)\n- Clear"), [["Code: Complete; Readable", 40], ["Report: Clear", 20]]);
   // one marked title over a plain list isn't enough to fold the list away
   assert.equal(ok("Essay (100 marks)\n- Clear introduction\n- Three sources").length, 3);
-  const nested = "Progress (5 pts)\nChanges (2 pts)\nResults (3 pts)\nFinal (10 pts)\nReport (5 pts)\nCode (5 pts)";
-  assert.deepEqual(read(nested), [["Progress: Changes", 2], ["Progress: Results", 3], ["Final: Report", 5], ["Final: Code", 5]]);
-  // 30 = 10 + 20 by chance, in a rubric that adds up on its own
-  assert.equal(ok("A plan (30)\nA method (10)\nA result (20)\nA summary (40)").length, 4);
+  const parts = [["Progress: Changes", 2], ["Progress: Results", 3], ["Final: Report", 5], ["Final: Code", 5]];
+  assert.deepEqual(read("1. Progress (5 pts)\na) Changes (2 pts)\nb) Results (3 pts)\n2. Final (10 pts)\na) Report (5 pts)\nb) Code (5 pts)"), parts);
+  assert.deepEqual(read("Progress (5 pts)\n  Changes (2 pts)\n  Results (3 pts)\nFinal (10 pts)\n  Report (5 pts)\n  Code (5 pts)"), parts);
+  // the same sums in a flat list are chance
+  assert.equal(ok("Analysis: 20 points\nMethod: 10 points\nStyle: 10 points\nSources: 20 points\nSpelling: 10 points\nLayout: 10 points").length, 6);
 });
 
 test("grade bands aren't criteria", () => {

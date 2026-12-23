@@ -17,7 +17,10 @@ function describe(r: CheckedResult, modelText?: string): string {
     // could be a quote that isn't in the draft, or one too short to prove anything
     return `${r.criterion}: check this one yourself. The AI's evidence for it didn't hold up.`;
   }
-  const step = (modelText ?? r.nextStep).trim();
+  // sometimes the model only repeats the criterion after the ID, which isn't advice
+  const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const repeats = modelText !== undefined && letters(r.criterion).startsWith(letters(modelText));
+  const step = (repeats ? r.nextStep : (modelText ?? r.nextStep)).trim();
   if (!isNone(step)) return `${r.criterion}: ${step}`;
   return r.status === "partial" ? `${r.criterion}: only partly covered.` : `${r.criterion}: not covered yet.`;
 }

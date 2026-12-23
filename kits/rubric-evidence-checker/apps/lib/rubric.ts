@@ -25,13 +25,15 @@ const LIST_MARKER =
   /^(?:([-–*•▪●◦·]+)|\(?\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z][.)]|\([a-zA-Z]\)|[Cc]\d{1,3}\s*[:.)-])\s+/;
 
 const NUMBER = String.raw`(\d{1,3}(?:[.,]\d{1,2})?)(?![\d.,]*\d)`;
-const UNIT = "(?:marks?|pts?|points?|puntos?|pontos?|punkte?|%)";
+const UNIT = "(?:(?:marks?|pts?|points?|puntos?|pontos?|punkte?)(?: possible)?|%)";
 // the lower end of "5-10 marks". The higher one is what the criterion is worth
 const FROM = String.raw`(?:\d{1,3}\s*[-–]\s*)?`;
 
 // marks with a unit, in brackets anywhere: "(10 marks)", "[5 points]", "(20%)", "(max 10 marks)", "(25% of grade)"
 const MARKS_BRACKETED = new RegExp(
-  String.raw`[([]\s*(?:(?:up to|max\.?|maximum|worth)\s+)?${FROM}${NUMBER}\s*${UNIT}\.?(?:\s+(?:of|each|total|max)\b[^)\]]{0,30})?\s*[)\]]`, "i");
+  String.raw`[([](?:[^()[\]]{0,40}[,;])?\s*(?:(?:up to|max\.?|maximum|worth)\s+)?${FROM}${NUMBER}\s*${UNIT}\.?(?:\s+(?:of|each|total|max)\b[^)\]]{0,30})?\s*[)\]]`, "i");
+// "Method (5): says how it was done"
+const MARKS_BEFORE_COLON = new RegExp(String.raw`^([^()]{3,80})\(${NUMBER}\)\s*:\s+(?=\S)`);
 // "/10" or "out of 10" at the end, with or without brackets. "3 out of 4" is a count, not marks
 const MARKS_OUT_OF = new RegExp(String.raw`(?:^|[\s:([])(?:\/\s*|(?<!\d\s{0,3})out of\s+)${NUMBER}\s*${UNIT}?\s*[)\]]?\s*$`, "i");
 // or at the end of the line: "10 marks", "10 pts", "20%", "up to 6 marks"
@@ -66,6 +68,7 @@ const TOTAL_START = /^(?:(?:grand|overall)\s+|sub-?)?(?:total|overall)\b/i;
 const TOTAL_WORDS = new Set("marks mark points point pts score out of possible available weight weighting grade de sur puntos pontos punkte".split(" "));
 // "90-100% Distinction" is a grade band, not a criterion
 const GRADE_BAND = new RegExp(String.raw`^\d{1,3}(?:\.\d+)?\s*[-–]\s*\d{1,3}(?:\.\d+)?\s*${UNIT}(?!\p{L})`, "iu");
+const LEVEL_POINTS = new RegExp(String.raw`^[([]?${FROM}(\d{1,3}(?:\.\d+)?)\s*${UNIT}(?!\p{L})`, "iu");
 const TOP_LEVEL = /\b(?:excellent|exemplary|outstanding|distinction|advanced|exceeds|mastery|full marks)\b/i;
 
 function isTotal(line: string): boolean {
@@ -91,6 +94,8 @@ function extractMarks(line: string, pointsAreMarks: boolean): { text: string; ma
     const at = bracketed.index!;
     return { text: tidy(`${line.slice(0, at)} ${line.slice(at + bracketed[0].length)}`), marks: toNumber(bracketed[1]) };
   }
+  const labelled = line.match(MARKS_BEFORE_COLON);
+  if (labelled) return { text: tidy(`${labelled[1].trim()}: ${line.slice(labelled[0].length)}`), marks: toNumber(labelled[2]) };
   for (const pattern of [MARKS_OUT_OF, MARKS_AT_END, POINTS_AT_END, ...(pointsAreMarks ? [POINTS_LOOSE] : []), MARKS_TRAILING_NUMBER]) {
     const m = line.match(pattern);
     if (!m) continue;
@@ -125,7 +130,9 @@ function readRow(cells: string[], header: Header | null, pointsAreMarks: boolean
   const name = extractMarks(cells[0], pointsAreMarks);
   const last = cells.findLast((c) => c !== "") ?? "";
   const worth = last === cells[0] ? null : (last.match(ONLY_MARKS) ?? last.match(ONLY_NUMBER));
-  const marks = name.marks ?? (worth ? toNumber(...worth.slice(1)) : (header?.marks ?? null));
+  // "5 pts: clear", "3 pts: unclear": each level has its own points, and the top one is what the row is worth
+  const levels = cells.slice(1).flatMap((c) => c.match(LEVEL_POINTS)?.[1] ?? []).map(Number);
+  const marks = name.marks ?? (levels.length > 1 ? Math.max(...levels) : worth ? toNumber(...worth.slice(1)) : (header?.marks ?? null));
   // the best level says what full marks look like, which the AI needs more than the name alone
   const best = header?.best ? (cells[header.best] ?? "").replace(GRADE_BAND, "").replace(/^[\s:]+/, "") : "";
   return { text: best && !ONLY_NUMBER.test(best) ? `${name.text}: ${best}` : name.text, marks };
@@ -134,13 +141,14 @@ function readRow(cells: string[], header: Header | null, pointsAreMarks: boolean
 const clip = (text: string) =>
   text.length <= LIMITS.maxCriterionChars ? text : text.slice(0, LIMITS.maxCriterionChars - 1).replace(/\s+\S*$/, "") + "…";
 
-type Item = { text: string; marks: number | null; bullet: boolean };
+/** `look` is how the line is set out (bullet, number, indent, column of its marks), so a heading can be told from its parts */
+type Item = { text: string; marks: number | null; bullet: boolean; look: string };
 
 function readItems(raw: string): Item[] {
   const lines = raw
     .split(/\r?\n/)
     // the outer pipes of a pasted table row, and the "|---|---|" under its header
-    .map((l) => (l.includes("\t") ? l.trimEnd() : l.trim()).replace(/^\s*\|\s*|\s*\|\s*$/g, ""))
+    .map((l) => l.trimEnd().replace(/^\s*\|\s*|\s*\|$/g, ""))
     .filter((l) => l.trim() && !/^[\s|:-]+$/.test(l));
   const ends = lines.filter((l) => POINTS_LOOSE.test(l) && !PART_OF_SENTENCE.test(l.replace(POINTS_LOOSE, ""))).length;
   const pointsAreMarks = ends >= 2 && ends >= lines.length / 2;
@@ -151,7 +159,10 @@ function readItems(raw: string): Item[] {
   lines.forEach((rawLine, i) => {
     const cells = rawLine.split(/\t|\|/).map((c) => c.trim());
     const line = rawLine.trim().replace(LIST_MARKER, "").trim();
-    const bullet = !!rawLine.trim().match(LIST_MARKER)?.[1];
+    const marker = rawLine.trim().match(LIST_MARKER);
+    const bullet = !!marker?.[1];
+    const kind = bullet ? "bullet" : marker ? marker[0].replace(/\d+/, "1").replace(/[a-z]/, "a").replace(/[A-Z]/, "A") : "plain";
+    const indent = rawLine.match(/^ */)![0].length;
     const wasItem = lastLineWasItem;
     lastLineWasItem = false;
 
@@ -161,46 +172,44 @@ function readItems(raw: string): Item[] {
       if (wasItem && items[items.length - 1].marks === null) items[items.length - 1].marks = toNumber(...only.slice(1));
       return;
     }
-    if (cells.length >= 3) {
+    if (cells.length >= 3 || (header && cells.length === 2)) {
       if (cells[0] === "" || TITLE.test(cells[0])) {
         if (items.length === 0) header = readHeader(cells);
         return;
       }
       cells[0] = cells[0].replace(LIST_MARKER, "").trim();
-      if (!isTotal(cells[0])) items.push({ ...readRow(cells, header, pointsAreMarks), bullet: false });
+      if (!isTotal(cells[0])) items.push({ ...readRow(cells, header, pointsAreMarks), bullet: false, look: header ? "row" : `row ${cells.findLastIndex((c) => c !== "")}` });
       return;
     }
     if (isHeading(line) || GRADE_BAND.test(line)) return;
     if (i === 0 && lines.length > 1 && line.length <= 60 && ENDS_LIKE_A_TITLE.test(line)) return;
-    items.push({ ...extractMarks(line, pointsAreMarks), bullet });
+    items.push({ ...extractMarks(line, pointsAreMarks), bullet, look: /\btotal\s*[)\]]/i.test(line) ? "total" : `${kind} ${indent}` });
     lastLineWasItem = true;
   });
   return items;
 }
 
 /**
- * "Report (10)" followed by "Method (4)" and "Results (6)": the first line only adds up the others, so
- * counting it too would count those marks twice. One such sum can be chance, so it takes two of them,
- * and a rubric that already adds up to 100 is left alone.
+ * "Report (10)" with "a) Method (4)" and "b) Results (6)" under it: the first line only adds up the others,
+ * so counting it too would count those marks twice. The sum alone can be chance (20, 10, 10), so the parts
+ * also have to look different from the heading: bulleted, numbered, indented or in another column.
  */
 function dropSubtotals(items: Item[]): Item[] {
-  if (items.reduce((sum, i) => sum + (i.marks ?? 0), 0) === 100) return items;
   const out: Item[] = [];
-  let subtotals = 0;
   for (let i = 0; i < items.length; i++) {
-    const { text, marks } = items[i];
+    const { text, marks, look } = items[i];
+    const inner = items[i + 1]?.look;
     let sum = 0;
     let end = i + 1;
-    while (marks !== null && sum < marks && items[end]?.marks) sum += items[end++].marks!;
+    while (marks !== null && inner !== look && sum < marks && items[end]?.marks && items[end].look === inner) sum += items[end++].marks!;
     if (marks === null || sum !== marks || end - i < 3) {
       out.push(items[i]);
       continue;
     }
-    subtotals++;
     out.push(...items.slice(i + 1, end).map((part) => ({ ...part, text: `${text}: ${part.text}` })));
     i = end - 1;
   }
-  return subtotals >= 2 ? out : items;
+  return out;
 }
 
 /** "Code quality (20 points)" with plain bullets under it: the bullets explain that criterion, they aren't new ones. */
