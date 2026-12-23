@@ -68,6 +68,7 @@ const TOTAL_START = /^(?:(?:grand|overall)\s+|sub-?)?(?:total|overall)\b/i;
 const TOTAL_WORDS = new Set("marks mark points point pts score out of possible available weight weighting grade de sur puntos pontos punkte".split(" "));
 // "90-100% Distinction" is a grade band, not a criterion
 const GRADE_BAND = new RegExp(String.raw`^\d{1,3}(?:\.\d+)?\s*[-–]\s*\d{1,3}(?:\.\d+)?\s*${UNIT}(?!\p{L})`, "iu");
+const ROW_NUMBER = /^\d{1,2}[a-z]?[.)]?$/i;
 const LEVEL_POINTS = new RegExp(String.raw`^[([]?${FROM}(\d{1,3}(?:\.\d+)?)\s*${UNIT}(?!\p{L})`, "iu");
 const TOP_LEVEL = /\b(?:excellent|exemplary|outstanding|distinction|advanced|exceeds|mastery|full marks)\b/i;
 
@@ -114,10 +115,13 @@ type Header = { best: number | null; marks: number | null };
 function readHeader(cells: string[]): Header {
   let best: number | null = null;
   let marks: number | null = null;
+  let highest = 0;
   cells.forEach((cell, i) => {
     const numbers = i > 0 ? (cell.match(/\d{1,3}(?:\.\d+)?/g) ?? []).map(Number) : [];
     const top = numbers.length > 0 ? Math.max(...numbers) : 0;
-    if (top > (marks ?? 0)) [marks, best] = [top, i];
+    if (top > highest) [highest, best] = [top, i];
+    // "90-100%" names a level, it isn't what each row is worth
+    if (top > (marks ?? 0) && !cell.includes("%")) marks = top;
   });
   if (best === null) {
     const named = cells.findIndex((cell, i) => i > 0 && TOP_LEVEL.test(cell));
@@ -129,13 +133,14 @@ function readHeader(cells: string[]): Header {
 function readRow(cells: string[], header: Header | null, pointsAreMarks: boolean): { text: string; marks: number | null } {
   const name = extractMarks(cells[0], pointsAreMarks);
   const last = cells.findLast((c) => c !== "") ?? "";
-  const worth = last === cells[0] ? null : (last.match(ONLY_MARKS) ?? last.match(ONLY_NUMBER));
+  const withUnit = cells.slice(1).flatMap((c) => [c.match(ONLY_MARKS)].filter((m) => m !== null));
+  const worth = withUnit.length === 1 ? withUnit[0] : last === cells[0] ? null : (last.match(ONLY_MARKS) ?? last.match(ONLY_NUMBER));
   // "5 pts: clear", "3 pts: unclear": each level has its own points, and the top one is what the row is worth
   const levels = cells.slice(1).flatMap((c) => c.match(LEVEL_POINTS)?.[1] ?? []).map(Number);
   const marks = name.marks ?? (levels.length > 1 ? Math.max(...levels) : worth ? toNumber(...worth.slice(1)) : (header?.marks ?? null));
   // the best level says what full marks look like, which the AI needs more than the name alone
   const best = header?.best ? (cells[header.best] ?? "").replace(GRADE_BAND, "").replace(/^[\s:]+/, "") : "";
-  return { text: best && !ONLY_NUMBER.test(best) ? `${name.text}: ${best}` : name.text, marks };
+  return { text: best && !ONLY_NUMBER.test(best) ? tidy(`${name.text}: ${best}`) : name.text, marks };
 }
 
 const clip = (text: string) =>
@@ -153,11 +158,17 @@ function readItems(raw: string): Item[] {
   const ends = lines.filter((l) => POINTS_LOOSE.test(l) && !PART_OF_SENTENCE.test(l.replace(POINTS_LOOSE, ""))).length;
   const pointsAreMarks = ends >= 2 && ends >= lines.length / 2;
 
+  // a table can number its rows in a column of their own
+  const split = (l: string) => l.split(/\t|\|/).map((c) => c.trim());
+  const numbered = lines.map(split).filter((c) => c.length >= 3 && ROW_NUMBER.test(c[0])).length >= 2;
+
   const items: Item[] = [];
   let header: Header | null = null;
   let lastLineWasItem = false;
-  lines.forEach((rawLine, i) => {
-    const cells = rawLine.split(/\t|\|/).map((c) => c.trim());
+  lines.forEach((fullLine, i) => {
+    const cells = split(fullLine);
+    if (numbered && cells.length >= 3 && (ROW_NUMBER.test(cells[0]) || items.length === 0)) cells.shift();
+    const rawLine = cells.length > 1 ? cells.join("\t") : fullLine;
     const line = rawLine.trim().replace(LIST_MARKER, "").trim();
     const marker = rawLine.trim().match(LIST_MARKER);
     const bullet = !!marker?.[1];
@@ -283,4 +294,9 @@ export function countWords(text: string): number {
 /** The AI can't count words, so the app does it and sends the number along with the brief. */
 export function briefWithCount(brief: string, draft: string): string {
   return `${brief}\n\nLength of the draft, counted by the app: ${countWords(draft)} words.`;
+}
+
+/** The list as plain text, one criterion per line. The form uses it when someone corrects what was read. */
+export function rubricText(criteria: Pick<Criterion, "criterion" | "marks">[]): string {
+  return criteria.map((c) => `- ${c.criterion}${c.marks === null ? "" : ` (${c.marks} marks)`}`).join("\n");
 }

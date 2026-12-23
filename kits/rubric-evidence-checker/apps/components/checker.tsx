@@ -33,6 +33,9 @@ export function Checker() {
   // what "Try an example" replaced, so nobody loses the text they pasted
   const [replaced, setReplaced] = useState<CheckInput | null>(null);
 
+  // the rubric as it was before the list under it was corrected
+  const [pasted, setPasted] = useState<string | null>(null);
+
   const words = countWords(draft);
   const typedRubric = useDeferredValue(rubric);
 
@@ -53,6 +56,7 @@ export function Checker() {
     setRubric(SAMPLE_RUBRIC);
     setBrief(SAMPLE_BRIEF);
     setDraft(SAMPLE_DRAFT);
+    setPasted(null);
     setChecked(null);
     setError(null);
   }
@@ -63,6 +67,7 @@ export function Checker() {
     setBrief(replaced.brief);
     setDraft(replaced.draft);
     setReplaced(null);
+    setPasted(null);
     setChecked(null);
     setError(null);
   }
@@ -95,12 +100,26 @@ export function Checker() {
               <textarea
                 className={`${box} h-56`}
                 value={rubric}
-                onChange={(e) => setRubric(e.target.value)}
+                onChange={(e) => {
+                  setRubric(e.target.value);
+                  setPasted(null);
+                }}
                 placeholder={"1. Clear introduction (10 marks)\n2. Uses three academic sources (20 marks)\n3. ..."}
                 required
               />
             </label>
-            <RubricPreview rubric={typedRubric} />
+            <RubricPreview
+              rubric={typedRubric}
+              disabled={pending}
+              onCorrect={(text) => {
+                setPasted((p) => p ?? rubric);
+                setRubric(text);
+              }}
+              onUndo={pasted === null ? null : () => {
+                setRubric(pasted);
+                setPasted(null);
+              }}
+            />
             <label className="block">
               <span className="font-medium">
                 Assignment brief <span className="font-normal text-ink-soft">(optional)</span>

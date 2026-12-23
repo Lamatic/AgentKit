@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefWithCount, parseRubric, countWords, LIMITS } from "./rubric.ts";
+import { briefWithCount, parseRubric, rubricText, countWords, LIMITS } from "./rubric.ts";
 
 function ok(raw: string) {
   const r = parseRubric(raw);
@@ -163,6 +163,20 @@ test("a table gives one criterion per row, with what the best level looks like",
   assert.deepEqual(read(levels), [["Features", 5], ["Timeline", 4]]);
   const header = "\t0 to 16 points\t17 to 25 points\nContent\tMany problems\tNo problems";
   assert.deepEqual(read(header), [["Content: No problems", 25]]);
+});
+
+test("a table can have a column of row numbers, or a column of marks with a unit", () => {
+  assert.deepEqual(read("Section\t\tMax mark\n1\tAnalysis\t9\n2\tStyle\t5"), [["Analysis", 9], ["Style", 5]]);
+  const own = "Criteria\tMarks\tHigh 90-100%\tLow 0-50%\nAnalysis\t(3 points)\tDeep\tThin\nStyle\t(2 points)\tClear\tMuddled";
+  assert.deepEqual(read(own), [["Analysis: Deep", 3], ["Style: Clear", 2]]);
+});
+
+test("the corrected list reads back exactly as it was shown", () => {
+  for (const raw of [
+    "Code (40 points)\n- Complete\n- Readable\nReport (20 points)\n- Clear",
+    "Category\tExcellent\tPoor\tPoints\nFeatures\tDefines 3 levels.\tUnclear\t5\nTimeline\tHas dates\tNo dates\t3",
+    "Explains why sales fell by 20%\nMinimum sources: 3\nMethod: 10\nResults /7.5",
+  ]) assert.deepEqual(ok(rubricText(ok(raw))), ok(raw));
 });
 
 test("bullets under a criterion with marks explain it, and subtotals aren't counted twice", () => {
