@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { parseRubric, rubricText, type Criterion } from "@/lib/rubric";
+import { parseRubric, type Criterion } from "@/lib/rubric";
 
 type Props = {
   rubric: string;
-  /** rewrites the rubric box with the corrected list, so the box always holds what gets checked */
-  onCorrect: (rubric: string) => void;
+  /** changes the list and writes it back into the rubric box, so the box always holds what gets checked */
+  onCorrect: (change: (rows: Criterion[]) => Criterion[]) => void;
   /** set once the list has been corrected, to go back to the pasted text */
   onUndo: (() => void) | null;
   disabled: boolean;
@@ -97,8 +97,9 @@ export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
   const marked = rows.filter((c) => c.marks !== null).length;
   const total = Math.round(criteria.reduce((sum, c) => sum + (c.marks ?? 0), 0) * 100) / 100;
 
-  function remove(id: string) {
-    onCorrect(rubricText(rows.filter((c) => c.id !== id)));
+  // this list can be a moment behind the box, so rows are found by their text, not their position
+  function remove(row: Criterion) {
+    onCorrect((latest) => latest.filter((c) => c.criterion !== row.criterion));
     // the button that had the focus is gone now
     heading.current?.focus();
   }
@@ -121,8 +122,8 @@ export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
             c={c}
             disabled={disabled}
             canRemove={rows.length > 1}
-            onMarks={(marks) => onCorrect(rubricText(rows.map((r) => (r.id === c.id ? { ...r, marks } : r))))}
-            onRemove={() => remove(c.id)}
+            onMarks={(marks) => onCorrect((latest) => latest.map((r) => (r.criterion === c.criterion ? { ...r, marks } : r)))}
+            onRemove={() => remove(c)}
           />
         ))}
       </ol>

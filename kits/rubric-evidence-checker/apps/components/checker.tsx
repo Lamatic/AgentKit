@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
 import { checkDraft, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
-import { countWords, LIMITS } from "@/lib/rubric";
+import { countWords, LIMITS, parseRubric, rubricText } from "@/lib/rubric";
 import { RubricPreview } from "./rubric-preview";
 import { SAMPLE_BRIEF, SAMPLE_DRAFT, SAMPLE_RUBRIC } from "@/lib/sample";
 import { Results } from "./results";
@@ -123,9 +123,12 @@ export function Checker() {
             <RubricPreview
               rubric={typedRubric}
               disabled={pending}
-              onCorrect={(text) => {
+              onCorrect={(change) => {
                 setPasted((p) => p ?? rubric);
-                setRubric(text);
+                setRubric((latest) => {
+                  const rows = parseRubric(latest).criteria;
+                  return rows ? rubricText(change(rows)) : latest;
+                });
               }}
               onUndo={pasted === null ? null : () => {
                 setRubric(pasted);
