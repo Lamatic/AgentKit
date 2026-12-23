@@ -83,11 +83,11 @@ export const references = {
     "rubric_check_instructor_llmnode_178_system_0": "@prompts/rubric-check_instructor-llmnode-178_system_0.md",
     "rubric_check_instructor_llmnode_178_user_1": "@prompts/rubric-check_instructor-llmnode-178_user_1.md"
   },
-  "scripts": {
-    "rubric_check_code_node_230_code": "@scripts/rubric-check_code-node-230_code.ts"
-  },
   "modelConfigs": {
     "rubric_check_instructor_llmnode_178_generative_model_name": "@model-configs/rubric-check_instructor-llmnode-178_generative-model-name.ts"
+  },
+  "scripts": {
+    "rubric_check_code_node_230_code": "@scripts/rubric-check_code-node-230_code.ts"
   }
 };
 
