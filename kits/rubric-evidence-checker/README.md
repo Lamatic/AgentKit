@@ -62,6 +62,7 @@ I didn't invent the test, I turned it into something a student can click. Resear
 - Words are counted by the spaces between them, so drafts in Chinese, Japanese or Thai won't get credit.
 - Pasted rubrics are often read with mistakes, so check the list before you run it. I tried 20 rubrics published by schools and universities that the parser wasn't built on: 2 came out exactly right, and 10 had every real criterion with at most 3 stray rows (titles, headers) to remove. The layouts were rebuilt from the web pages, so a paste from Word or a PDF can be worse. You can remove rows and fix marks under the rubric box.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
+- Free AI keys only allow a few calls a minute (15 for the model I used, shared by everyone on the demo). When the AI is busy, the app says so and marks nothing, and the built-in example shows its saved answer.
 - Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 
 ## Prerequisites

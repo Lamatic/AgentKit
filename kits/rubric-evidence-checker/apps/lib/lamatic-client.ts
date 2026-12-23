@@ -57,6 +57,12 @@ export async function executeFlow(
       throw new UserFacingError("The AI service returned an error. Please try again in a minute.");
     }
     if (!res.result) throw new UserFacingError("The AI service didn't send back a result. Please try again.");
+    // when the model is busy or over its limit, the flow still says "success", with every field left empty
+    const results = unwrap(res.result.results);
+    if (!Array.isArray(results) || results.length === 0) {
+      console.error("The AI step sent back no results. See the flow's logs in Lamatic Studio.");
+      throw new UserFacingError("The AI didn't answer, most likely because it's busy. Nothing was marked. Please try again in a minute.");
+    }
     return res.result;
   } finally {
     clearTimeout(timer);
