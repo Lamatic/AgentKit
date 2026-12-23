@@ -112,17 +112,17 @@ Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence
 
 ## How well it did
 
-I wrote 13 short drafts and their right answers before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each draft through the deployed flow on 23 December 2026 (Gemini 3.5 Flash Lite), then put the AI's answers through the app's own checking code. The scores use the first answer for every draft. The one exception is the pull on the Hindi draft, which comes from a rerun, because its first answer was broken and left nothing to pull.
+I wrote 16 short drafts and their right answers before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each of them once through this version of the flow on 23 December 2026 (Gemini 3.5 Flash Lite, with the Test button in Lamatic Studio) and put the answers through the app's own checking code.
 
-| | Result |
-|---|---|
-| Verdicts that matched mine | 41 of 44 |
-| Credit given for something missing (before any pull) | 0 |
-| Pulls that matched mine | 8 of 13 |
+| | First version, 13 drafts | This version, same 13 drafts | This version, 3 newer drafts |
+|---|---|---|---|
+| Verdicts that matched mine | 41 of 44 | 44 of 44 | 15 of 15 |
+| Credit given for something missing (before any pull) | 0 | 0 | 0 |
+| Pulls that matched mine | 8 of 13 | 10 of 13 | 12 of 15 |
 
-- **The three wrong verdicts were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app showed those criteria as "not assessed" and gave no marks. Four more runs of that draft came back clean. The status reader now copes with it, and the same broken answer then gives 44 of 44.
-- **Pulls are a hint, not proof.** Of the five that didn't match, three were harsher than I expected (I thought the rest of the draft would hold up, the AI said weaker or missing) and two were softer (I expected "rests on this line", the AI gave partial credit to a weak leftover line, one of them wrongly). It never said a criterion "holds" when I expected it not to.
-- **The last three drafts came later.** After ten drafts no pull had said "holds", so I added three with two full pieces of evidence each. All three held, and the app pointed to the second piece.
+- **What changed.** The first version quoted whole paragraphs, so a pull took out too much, and it gave partial credit to lines that were only on the same topic. Now the prompt asks for the single strongest sentence and says the same topic isn't enough. I picked the wording on two other drafts and kept the three newer ones out of it.
+- **Pulls are a hint, not proof.** 6 of the 28 didn't match. Three times the verdict was harsher than mine, and three times the AI gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
+- **The three wrong verdicts in the first version were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app gave no marks for those criteria, and the status reader now copes with it.
 
 These are short drafts I wrote myself, scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
 

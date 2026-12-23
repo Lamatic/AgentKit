@@ -28,7 +28,7 @@ test("every line the example lets you pull has a saved answer", () => {
     assert.equal(report.coverage.counts.unverified + report.coverage.counts.not_assessed, 0);
     return `${r.id} ${judgePull(r.status, onOriginal(report.results, SAMPLE_DRAFT).find((a) => a.id === r.id))}`;
   });
-  assert.deepEqual(verdicts, ["C1 rests", "C2 rests", "C3 weaker", "C5 rests", "C6 weaker"]);
+  assert.deepEqual(verdicts, ["C1 weaker", "C2 rests", "C3 weaker", "C5 rests", "C6 holds"]);
 });
 
 test("a saved answer is never used for anyone's own text", () => {

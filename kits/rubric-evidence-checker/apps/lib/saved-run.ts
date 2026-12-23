@@ -22,17 +22,23 @@ const evaluation =
 const lesson = "The project taught me that agreeing early on shared details saves a lot of time later.";
 const plan = "Next time I want our team to work better together.";
 const topic = "This semester four of us built a library management app for our database course.";
+const role =
+  "I was responsible for the database schema and the SQL queries, while two teammates built the Tkinter interface and one handled testing and the report.";
+const confident = "At the start I felt confident, because I enjoy database design.";
+const crash =
+  "Halfway through, when our first demo crashed in front of the lab instructor, I felt embarrassed and a bit frustrated with the team.";
+const wentWell = "Looking back, the schema work went well because we agreed on the tables in the first week and never had to change them.";
 
 const FULL: Raw = {
   summary:
-    "The draft is well-written with clear paragraphs and covers description, feelings, evaluation, and structure. However, it lacks a connection to course readings and needs a more specific action plan.",
+    "The draft covers description, feelings, evaluation, and structure well, but it completely misses any link to course readings and keeps the action plan too vague. The student should integrate a course concept and detail specific steps for future teamwork.",
   results: [
-    { criterion_id: "C1", status: "met", evidence_quote: opening, reasoning: "The draft clearly describes what happened, who was involved, and the student's specific role.", next_step: "None needed" },
-    { criterion_id: "C2", status: "met", evidence_quote: feelings, reasoning: "The draft explains both feelings and thoughts experienced at the time.", next_step: "None needed" },
-    { criterion_id: "C3", status: "met", evidence_quote: evaluation, reasoning: "The draft evaluates both what went well and what went badly, providing reasons for both.", next_step: "None needed" },
-    { criterion_id: "C4", status: "missing", evidence_quote: lesson, reasoning: "The draft mentions a general lesson learned, but does not explicitly link the experience to any course reading or idea from the literature.", next_step: "Cite and explicitly link an idea or concept from the course readings." },
-    { criterion_id: "C5", status: "partial", evidence_quote: plan, reasoning: "The action plan is too vague and lacks specific, actionable steps for the student to take next time.", next_step: "Make the action plan specific and detailed rather than a vague wish." },
-    { criterion_id: "C6", status: "met", evidence_quote: opening, reasoning: "The draft uses clear paragraphs and contains no major grammar errors.", next_step: "None needed" },
+    { criterion_id: "C1", status: "met", evidence_quote: opening, reasoning: "The draft clearly describes the situation, who was involved, and the student's specific role.", next_step: "None needed." },
+    { criterion_id: "C2", status: "met", evidence_quote: feelings, reasoning: "The draft explicitly explains the student's feelings and thoughts during the project.", next_step: "None needed." },
+    { criterion_id: "C3", status: "met", evidence_quote: evaluation, reasoning: "The draft evaluates what went well and what went badly and provides clear reasons for both.", next_step: "None needed." },
+    { criterion_id: "C4", status: "missing", evidence_quote: plan, reasoning: "The draft discusses teamwork and communication, but it does not link the experience to any course reading or academic concept.", next_step: "Add a specific reference and connection to at least one theory or idea from the course reading list." },
+    { criterion_id: "C5", status: "partial", evidence_quote: plan, reasoning: "The draft mentions a general desire to improve teamwork, but it lacks a specific and detailed action plan for next time.", next_step: "Expand the closing plan into concrete, specific action steps rather than a general wish to work better together." },
+    { criterion_id: "C6", status: "met", evidence_quote: topic, reasoning: "The draft uses clear paragraphs with correct grammar, though it is currently quite short overall.", next_step: "Expand the draft to reach closer to the requested word count while maintaining the clear paragraph structure." },
   ],
   top_priorities: ["C4", "C5"],
 };
@@ -43,10 +49,11 @@ const verdicts = (...rows: Array<[string, string]>): Raw => ({
 
 /** What the flow answered after each quoted passage was taken out. */
 const PULLS: Array<[string, Raw]> = [
-  [opening, verdicts(["missing", feelings], ["met", feelings], ["met", evaluation], ["missing", ""], ["partial", plan], ["partial", feelings])],
-  [feelings, verdicts(["met", opening], ["missing", "What went badly was communication."], ["met", evaluation], ["missing", topic], ["partial", plan], ["met", opening])],
-  [evaluation, verdicts(["partial", `${topic} I was responsible for the database schema and the SQL queries`], ["met", feelings], ["partial", lesson], ["missing", topic], ["partial", plan], ["met", opening])],
+  [opening, verdicts(["partial", crash], ["partial", confident], ["met", wentWell], ["missing", lesson], ["partial", plan], ["met", wentWell])],
+  [feelings, verdicts(["met", opening], ["missing", topic], ["met", evaluation], ["missing", lesson], ["partial", plan], ["met", opening])],
+  [evaluation, verdicts(["met", opening], ["met", feelings], ["partial", lesson], ["missing", ""], ["partial", plan], ["met", topic])],
   [plan, verdicts(["met", opening], ["met", feelings], ["met", evaluation], ["missing", lesson], ["missing", lesson], ["partial", opening])],
+  [topic, verdicts(["partial", role], ["met", feelings], ["met", evaluation], ["missing", plan], ["partial", plan], ["met", role])],
 ];
 
 /** The saved answer for this exact payload, or null if it isn't the example. */

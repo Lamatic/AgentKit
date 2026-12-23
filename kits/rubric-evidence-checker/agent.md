@@ -16,7 +16,7 @@ After a check, the student knows which criteria are met, partly met or missing, 
 
 - Trigger
   - Invocation: API call via the `API Request` (`graphqlNode`) trigger, executed by the app's server action through the `lamatic` SDK.
-  - Input (all strings): `brief` (the assignment task, or "not provided"), `criteria` (JSON string: array of `{ id, criterion, marks }` produced by the app's rubric parser), `draft` (the student's text).
+  - Input (all strings): `brief` (the assignment task, or "not provided", followed by the draft's word count, which the app works out), `criteria` (JSON string: array of `{ id, criterion, marks }` produced by the app's rubric parser), `draft` (the student's text).
 
 - What it does
   1. `API Request` (`graphqlNode`) receives the brief, criteria and draft.
