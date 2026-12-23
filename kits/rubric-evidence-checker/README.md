@@ -131,9 +131,9 @@ There are 16 short made-up drafts, with the right answers decided before running
 - **Pulls are a hint, not proof.** 6 of the 28 didn't match. Three times the verdict was harsher than mine, and three times the AI gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
 - **The three wrong verdicts in the first version were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app gave no marks for those criteria, and the status reader now copes with it.
 
-- **Longer drafts are harder.** I ran seven longer drafts (about 900 to 2,400 words, five made up and two published student essays) through the live app. An earlier version from the same day (`636b935a`) matched 43 of 47 verdicts, and one point got half marks when it was really missing. Five of them ran again on the version with the AI reader (`f4634953`): 31 of 34, and all three misses were too generous.
+- **Longer drafts are harder.** I ran seven longer drafts (about 900 to 2,400 words, five made up and two published student essays) through the live app. An earlier version from the same day (`636b935a`) matched 43 of 47 verdicts, and one point got half marks when it was really missing. That counts the first full answer for each draft: two came back broken at first and had to be run again. Five of them ran again on the version with the AI reader (`f4634953`): 31 of 34, and all three misses were too generous.
 
-It's a small set, mostly made up and scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
+It's a small set, mostly made up and scored on one answer each, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
 
 ### Reading pasted rubrics
 
