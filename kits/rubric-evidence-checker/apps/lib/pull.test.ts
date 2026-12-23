@@ -79,3 +79,22 @@ test("a pull only speaks for criteria whose evidence was all inside the removed 
   assert.equal(wasPulled(result("met", "Testing went badly. Next time I will"), removed), false);
   assert.equal(wasPulled(result("missing"), removed), false);
 });
+
+test("pulling one bullet leaves the others, however long they are", () => {
+  const list = `What we did:
+- We agreed on the database tables with the whole team in week one
+- We tested every build on two phones before the final demo day
+- We asked ten students from another class for written feedback`;
+  const pulled = removeLine(list, "tested every build on two phones")!;
+  assert.equal(pulled.removed.length, 1);
+  assert.match(pulled.draft, /agreed on the database tables/);
+  assert.match(pulled.draft, /asked ten students/);
+  assert.deepEqual(lines("1. We planned it first\n2. We tested it daily"), ["1. We planned it first", "2. We tested it daily"]);
+});
+
+test("a full stop after etc., no. or a letter can end a sentence", () => {
+  assert.equal(lines("We used Slack, etc. The team met every Friday.").length, 2);
+  assert.equal(lines("The answer was no. We changed the plan.").length, 2);
+  assert.equal(lines("We solved for x. The answer matched.").length, 2);
+  assert.equal(lines("We used Slack, etc. and met on Fridays. See fig. 3 for it.").length, 2);
+});

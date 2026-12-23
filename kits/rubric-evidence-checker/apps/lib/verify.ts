@@ -77,13 +77,14 @@ const SCORE: Record<FinalStatus, number> = {
 };
 
 // characters that often differ between the draft and a copied quote but mean the same thing
-const CHAR_EQUIVALENTS: Record<string, string> = {
-  "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'",
-  "“": '"', "”": '"', "„": '"', "‟": '"', "″": '"',
-  "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-", "−": "-",
-  "\u00a0": " ", "\u2007": " ", "\u202f": " ",
-};
-const ZERO_WIDTH = /[\u200b-\u200d\u2060\ufeff\u00ad]/;
+// (a model writing JSON often turns "double" quote marks into 'single' ones)
+const SAME: [RegExp, string][] = [
+  [/["'`´ʼ′″«»\u2018-\u201f]/, "'"],
+  [/[\u2010-\u2015−]/, "-"],
+  [/ς/, "σ"],
+];
+const sameAs = (ch: string) => SAME.find(([style]) => style.test(ch))?.[1] ?? ch;
+const ZERO_WIDTH = /[\u200b-\u200f\u202a\u202c\u2060\u2066-\u2069\ufe0f\ufeff\u00ad]/;
 
 /**
  * Normalises text for matching (case, spaces, quote and dash styles, and accents typed as one
@@ -98,7 +99,7 @@ export function normalizeWithMap(text: string): { norm: string; map: number[]; e
   // a letter and its accents have to be normalised together, or "e" + accent never becomes "é"
   for (const { segment, index } of new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)) {
     let plain = "";
-    for (const ch of segment) if (!ZERO_WIDTH.test(ch)) plain += CHAR_EQUIVALENTS[ch] ?? ch;
+    for (const ch of segment) if (!ZERO_WIDTH.test(ch)) plain += sameAs(ch);
     const add = (s: string) => {
       norm += s;
       // one entry per UTF-16 unit, because that's what indexOf counts in
@@ -133,16 +134,24 @@ const blank = (s: string) => BLANK.repeat(s.length);
  */
 function withoutPasteMarks(text: string, keepHyphen: boolean): string {
   return text
-    .replace(/^[ \t]*[-*•▪◦‣·][ \t]+/gmu, blank)
-    .replace(/[•▪◦‣]/g, blank)
-    .replace(/\*\*|__/g, blank)
-    .replace(/(?<![\p{L}\p{N}])[*_](?=\S)|(?<=\S)[*_](?![\p{L}\p{N}])/gu, blank)
-    .replace(/(?<=\p{L})-[ \t]*\r?\n[ \t]*(?=\p{Ll})/gu, (m) => (keepHyphen ? "-" + blank(m.slice(1)) : blank(m)));
+    // "- 5 degrees" at the start of a line can be a minus sign
+    .replace(/^[ \t]*(?:[-–](?![ \t]*\p{N})|[*•▪●◦‣·>])[ \t]+/gmu, blank)
+    .replace(/(?<!\p{N})[•▪●◦‣]|[•▪●◦‣](?!\p{N})/gu, blank)
+    // "2**10" is a power and "a__b" is a name, not bold
+    .replace(/(?<![\p{L}\p{N}])(?:\*\*|__)|(?:\*\*|__)(?![\p{L}\p{N}])/gu, blank)
+    .replace(/(?<![\p{L}\p{N}*_])[*_`](?=\S)|(?<=\S)[*_`](?![\p{L}\p{N}*_])/gu, blank)
+    .replace(/(?<=\p{L})-[ \t]*\r?\n[ \t]*(?=\p{Ll})/gu, (m) => (keepHyphen ? "-" + blank(m.slice(1)) : blank(m)))
+    // "Covid-\n19" and "non-\nEuropean" always keep theirs
+    .replace(/(?<=\p{L}-)[ \t]*\r?\n[ \t]*(?=[\p{N}\p{Lu}])/gu, blank)
+    // spacing and marks people type in different ways: "20 %", "clear -- we", "clear — we", "clear [1], we"
+    .replace(/(?<=\p{N})\s(?=%)/gu, blank)
+    .replace(/ ?\[\d{1,3}(?:[,–-] ?\d{1,3})*\]/g, blank)
+    .replace(/(?<=[^\s\p{N}])( ?)(--|[—–]|(?<= )-(?= ))( ?)(?=[^\s\p{N}])/gu, (_, a, dash, b) => blank(a) + "-" + blank(dash.slice(1) + b));
 }
 
 // quote marks / punctuation the model sometimes adds around a copied passage
-const WRAPPERS = /^["'`\s]+|["'`\s]+$/g;
-const TRAILING_PUNCT = /[.,;:!?]+$/;
+const WRAPPERS = /^(?:["'`«»\u2018-\u201f(\s…]|\.{3})+|["'`«»\u2018-\u201f\s]+$/g;
+const TRAILING_PUNCT = /[.,;:!?'")]+$/;
 
 function paragraphStarts(draft: string): number[] {
   const starts = [0];
@@ -184,17 +193,19 @@ function wholeWords(hay: string, at: number, needle: string): boolean {
 
 /**
  * One word or number with everything that belongs to it: "can't", "non-smokers" (also split over two
- * lines), "9.6", "1,500", "3/4", "-5", "£20" and "20%". An em dash isn't part of a word.
+ * lines), "9.6", "1,500", "3/4", "-5", "£20", "20%" and "C++". An em dash isn't part of a word.
  */
 const TOKEN = (() => {
   const char = "[\\p{L}\\p{N}\\p{M}]";
   const sign = `(?:(?<!${char}|\\.)[-+±−–.<>≤≥~$€£¥₹]{1,3}(?=\\p{N}))?`;
   const joins = [
-    `['’‛′＇‐‑_\\u200b-\\u200d\\u2060\\ufeff\\u00ad-]+(?=${char})`,
+    `['’‛′＇´\`ʼ‐‑_\\u200b-\\u200d\\u2060\\ufeff\\u00ad-]+(?=${char})`,
     "(?<=\\p{L})-[ \\t]*\\r?\\n[ \\t]*(?=\\p{L})",
-    "(?<=\\p{N})[.,:/–−](?=\\p{N})",
+    "(?<=\\p{N})(?:[.,:/^–−]|\\*\\*)(?=\\p{N})",
+    // "1 500 people"
+    "(?<=(?<!\\p{N})\\p{N}{1,3})[ \\u00a0\\u202f](?=\\p{N}{3}(?!\\p{N}))",
   ].join("|");
-  return new RegExp(`${sign}${char}+(?:(?:${joins})${char}+)*(?:(?<=\\p{N})[ \\t]?[%‰°])?`, "gu");
+  return new RegExp(`${sign}${char}+(?:(?:${joins})${char}+)*(?:(?<=\\p{N})[ \\t\\u00a0\\u202f]?[%‰°€£]|(?<=\\p{L})(?:\\+\\+|#))?`, "gu");
 })();
 
 /**
@@ -210,7 +221,7 @@ function insideTokens(draft: string): Uint8Array {
 type Reading = ReturnType<typeof normalizeWithMap> & { clean: (quote: string) => string };
 
 /** The draft prepared for searching, so 25 quotes don't mean preparing a long draft 25 times. */
-export type DraftIndex = { readings: (() => Reading)[]; paragraphs: number[]; inside: Uint8Array };
+export type DraftIndex = { draft: string; readings: (() => Reading)[]; paragraphs: number[]; inside: Uint8Array };
 
 export function indexDraft(draft: string): DraftIndex {
   const reading = (clean: (s: string) => string) => {
@@ -218,11 +229,21 @@ export function indexDraft(draft: string): DraftIndex {
     return () => (ready ??= { ...normalizeWithMap(clean(draft)), clean });
   };
   return {
+    draft,
     paragraphs: paragraphStarts(draft),
     inside: insideTokens(draft),
     // the plain text first. The other two are the same words, read without what a paste added
     readings: [reading((s) => s), reading((s) => withoutPasteMarks(s, false)), reading((s) => withoutPasteMarks(s, true))],
   };
+}
+
+// "We think the team can" isn't what "We think the team can not" says
+const NOT_AFTER = /^[ \t]*\r?\n?[ \t]*(?:not|never|'t|’t)(?!\p{L})/iu;
+const NOT_BEFORE = /(?<!\p{L})(?:not|never|no)[ \t]*\r?\n?[ \t]*$/iu;
+
+/** True when the word right outside the quote turns its meaning around, and the quote left it out. */
+function dropsNot(draft: string, { start, end }: { start: number; end: number }): boolean {
+  return NOT_AFTER.test(draft.slice(end, end + 20)) || NOT_BEFORE.test(draft.slice(Math.max(0, start - 20), start));
 }
 
 /** Every place the quote appears as whole words, in order. */
@@ -237,7 +258,7 @@ export function findAll(index: DraftIndex, quote: string): { start: number; end:
       while (at !== -1) {
         // a hit that cuts a word is skipped, a later one might be whole
         const hit = { start: map[at], end: ends[at + needle.length - 1] };
-        const whole = wholeWords(norm, at, needle) && !index.inside[hit.start] && !index.inside[hit.end];
+        const whole = wholeWords(norm, at, needle) && !index.inside[hit.start] && !index.inside[hit.end] && !dropsNot(index.draft, hit);
         if (whole) hits.push(hit);
         at = norm.indexOf(needle, whole ? at + needle.length : at + 1);
       }
@@ -252,6 +273,22 @@ export function findQuote(draft: string | DraftIndex, quote: string): QuoteMatch
   const [hit] = findAll(index, quote);
   if (!hit) return { found: false, paragraph: null, start: null, end: null };
   return { found: true, paragraph: index.paragraphs.filter((p) => p <= hit.start).length, ...hit };
+}
+
+/**
+ * The AI sometimes joins several real passages with "...". That isn't in the draft word for word, but if every
+ * piece is there, in order and long enough, the evidence is real. The longest piece then stands for all of them.
+ */
+function longestPiece(index: DraftIndex, quote: string): string | null {
+  const pieces = quote.split(/\s*(?:\[?(?:\.{3,}|…)\]?)\s*/).filter((p) => /[\p{L}\p{N}]/u.test(p));
+  if (pieces.length < 2) return null;
+  let from = 0;
+  for (const piece of pieces) {
+    const hit = findAll(index, piece).find((h) => h.start >= from);
+    if (!hit || wordCount(piece) < MIN_QUOTE_WORDS) return null;
+    from = hit.end;
+  }
+  return pieces.reduce((a, b) => (wordCount(b) > wordCount(a) ? b : a));
 }
 
 export function toModelStatus(value: unknown): ModelStatus | null {
@@ -310,7 +347,7 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
     }
 
     const modelStatus = toModelStatus(r.status);
-    const quote = text(r.evidence_quote);
+    let quote = text(r.evidence_quote);
     const reasoning = text(r.reasoning);
     const nextStep = text(r.next_step);
 
@@ -338,7 +375,14 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
         note: "Marked as covered but no quote was given as evidence, so it isn't counted.",
       };
     }
-    const match = findQuote(index, quote);
+    let match = findQuote(index, quote);
+    let note: string | null = null;
+    const piece = match.found ? null : longestPiece(index, quote);
+    if (piece) {
+      quote = piece;
+      match = findQuote(index, piece);
+      note = "The AI joined several passages here. All of them are in your draft, and this is the longest.";
+    }
     if (!match.found) {
       return {
         ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
@@ -353,7 +397,7 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
         note: `The evidence is too short (under ${MIN_QUOTE_WORDS} words) to show this criterion is covered, so it isn't counted.`,
       };
     }
-    return { ...base, modelStatus, status: modelStatus, quote, match, reasoning, nextStep, note: null };
+    return { ...base, modelStatus, status: modelStatus, quote, match, reasoning, nextStep, note };
   });
 
   return { results, coverage: computeCoverage(results), issues, shared: findSharedLines(results, draft) };

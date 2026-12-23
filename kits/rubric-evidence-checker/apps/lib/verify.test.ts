@@ -45,7 +45,7 @@ test("a paraphrased or stitched quote is not found", () => {
 
 test("normalizeWithMap keeps a map back to the original text", () => {
   const { norm, map } = normalizeWithMap("  A  “B”​—C ");
-  assert.equal(norm, 'a "b"-c');
+  assert.equal(norm, "a 'b'-c");
   assert.equal(map.length, norm.length);
 });
 
@@ -333,4 +333,52 @@ test("a broken answer gives no score instead of 0%", () => {
   const half = checkResults(criteria, [{ criterion_id: "C1", status: "met", evidence_quote: "We planned it all well" }], "We planned it all well.");
   assert.equal(half.coverage.percent, 50);
   assert.equal(half.coverage.counts.not_assessed, 1);
+});
+
+test("a quote can't leave out the word that turns it around, or cut a number", () => {
+  const cut: [string, string][] = [
+    ["We think the team can not finish the work.", "We think the team can"],
+    ["We think the team can´t finish the work.", "We think the team can"],
+    ["We never used a control group in the trial.", "used a control group in the trial"],
+    ["The survey reached a total of 1 500 people.", "The survey reached a total of 1"],
+    ["There were about 10^5 cells in each dish.", "There were about 10"],
+    ["Our sales went up by 20\u00a0% in one year.", "Our sales went up by 20"],
+    ["The backend was written in C++ by two of us.", "The backend was written in C"],
+    ["The cache size is 2**10 entries in this build.", "The cache size is 210 entries"],
+  ];
+  for (const [text, quote] of cut) assert.equal(findQuote(text, quote).found, false, `${text} <= ${quote}`);
+});
+
+test("honest quotes with different spacing, quote marks or line breaks are found", () => {
+  const same: [string, string][] = [
+    ["We agreed on the tables in the first week.", "“We agreed on the tables in the first week.”"],
+    ["We agreed on the tables in the first week.", "…agreed on the tables in the first…"],
+    ["Deadlines slipped because nobody “owned” testing.", "Deadlines slipped because nobody 'owned' testing"],
+    ["Sales rose by 20 % in one year.", "Sales rose by 20% in one year"],
+    ["The result was clear—we all agreed on it.", "The result was clear -- we all agreed on it."],
+    ["Phones reduce our sleep quality [1], which harms grades.", "Phones reduce our sleep quality, which harms grades"],
+    ["The Covid-\n19 pandemic changed how we worked.", "The Covid-19 pandemic changed how we worked"],
+  ];
+  for (const [text, quote] of same) assert.equal(findQuote(text, quote).found, true, `${text} <= ${quote}`);
+});
+
+test("passages joined with an ellipsis count only when every piece is in the draft, in order", () => {
+  const text = "We asked ten students in May. It rained a lot. We changed the login page after that.";
+  const check = (evidence_quote: string) =>
+    checkResults([{ id: "C1", criterion: "c", marks: 10 }], [{ criterion_id: "C1", status: "met", evidence_quote }], text).results[0];
+  const joined = check("We asked ten students in May ... We changed the login page after that.");
+  assert.equal(joined.status, "met");
+  assert.equal(joined.quote, "We changed the login page after that.");
+  assert.match(joined.note!, /joined several passages/);
+  for (const bad of [
+    "We changed the login page after that ... We asked ten students in May",
+    "We asked ten students in May ... We changed nothing at all after that",
+    "We asked ten students in May ... after that",
+  ]) assert.equal(check(bad).status, "unverified", bad);
+});
+
+test("long runs of spaces and dashes don't slow the search down", () => {
+  const start = performance.now();
+  for (const piece of [" ", " -", "- ", "[1 ", "20 "]) findQuote(`We started. ${piece.repeat(Math.floor(50_000 / piece.length))} We ended.`, "a line that nobody wrote");
+  assert.ok(performance.now() - start < 1500);
 });
