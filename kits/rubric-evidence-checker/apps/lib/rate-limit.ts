@@ -22,7 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const CLEANUP_AT = 1_000;
 
 export function createRateLimiter(opts: RateLimitOptions) {
-  const clients = new Map<string, { count: number; resetAt: number }>();
+  const clients = new Map<string, { count: number; givenBack: number; resetAt: number }>();
   let day = -1;
   let dayCount = 0;
 
@@ -34,7 +34,7 @@ export function createRateLimiter(opts: RateLimitOptions) {
     }
 
     const known = clients.get(key);
-    const entry = known && known.resetAt > now ? known : { count: 0, resetAt: now + opts.windowMs };
+    const entry = known && known.resetAt > now ? known : { count: 0, givenBack: 0, resetAt: now + opts.windowMs };
 
     if (entry.count >= opts.perClient) {
       return { allowed: false, reason: "client", retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
@@ -54,10 +54,15 @@ export function createRateLimiter(opts: RateLimitOptions) {
     return { allowed: true };
   }
 
-  /** A check the AI was too busy to answer doesn't count for the visitor. It still used one of the day's requests. */
+  /**
+   * A check the AI was too busy to answer doesn't count for the visitor. It still used one of the day's requests, so
+   * a visitor gets back at most as many as they could run anyway. Otherwise one person could use up the day.
+   */
   function giveBack(key: string) {
     const entry = clients.get(key);
-    if (entry && entry.count > 0) entry.count -= 1;
+    if (!entry || entry.count === 0 || entry.givenBack >= opts.perClient) return;
+    entry.count -= 1;
+    entry.givenBack += 1;
   }
 
   return Object.assign(consume, { giveBack });

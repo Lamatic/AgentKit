@@ -62,10 +62,10 @@ I didn't invent the test, I turned it into something a student can click. Resear
 - If the AI joins several real passages with "...", the app checks each piece and shows the longest. It can't check that the joined version means what you meant.
 - Points a draft can't show, like "submitted on time" or "class participation", are left out of the check and the score and listed for you instead. Only the common wordings are recognised, so remove others from the list first, or they'll be marked missing and lower the score.
 - Words are counted by the spaces between them, so drafts in Chinese, Japanese or Thai won't get credit.
-- Without the AI, pasted tables and PDFs are usually read with mistakes, and even with it 2 of 20 went wrong (see below). Check the list before you run it.
+- Without the AI, pasted tables and PDFs are usually read with mistakes, and even with it 2 of 20 went wrong (see below). Code can tell that a mark is in your text, but not that it belongs to its row. Check the list before you run it.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
 - Free AI keys only allow a few calls a minute (15 for the model I used, shared by everyone on the demo). When the AI is busy, the app waits and tries again twice by itself, for up to about 50 seconds. If it's still busy it says so and marks nothing. That covers a few people at once, but a whole class pressing the button together needs a paid key. The built-in example shows its saved answer instead.
-- Each check, each line you pull and each rubric the AI reads is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
+- Each check, each line you pull and each rubric the AI reads is one LLM call on your Lamatic credentials. The app gives a visitor's check back when the AI was busy, but only up to the same limit again. It limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 
 ## Prerequisites
 
@@ -85,7 +85,7 @@ I didn't invent the test, I turned it into something a student can click. Resear
 6. **Check the node IDs.** Studio names nodes itself, so yours may not match mine. The user prompt reads `{{triggerNode_1.output.brief}}`, `{{triggerNode_1.output.criteria}}` and `{{triggerNode_1.output.draft}}`: if your API Request node has a different ID, replace all three `triggerNode_1` with it, otherwise the model gets empty inputs. Do the same in the response mapping if your Generate JSON node isn't `InstructorLLMNode_178`, and at the start of the Code step, which reads both. Run Studio's test with the example input and check that the answer mentions your criteria.
 7. Deploy the flow and copy its Flow ID.
 
-**Optional: the flow that reads messy rubrics.** Without it the app works the same, only the **Let the AI read it** button isn't shown. Create a second flow named `rubric-read` with an **API Request** trigger (`{ "rubric": "string" }`), a **Generate JSON** node with the prompts from `prompts/rubric-read_instructor-llmnode-310_system_0.md` and `prompts/rubric-read_instructor-llmnode-310_user_1.md` and the schema from `flows/rubric-read.ts`, and an **API Response** that maps `criteria`. Check the node IDs as in step 6, deploy it, and put its ID in `RUBRIC_READ_FLOW_ID`.
+**Optional: the flow that reads messy rubrics.** Without it the app works the same, only the **Let the AI read it** button isn't shown. Create a second flow named `rubric-read` with an **API Request** trigger (`{ "rubric": "string" }`), a **Generate JSON** node with the prompts from `prompts/rubric-read_instructor-llmnode-310_system_0.md` and `prompts/rubric-read_instructor-llmnode-310_user_1.md` and the schema from `flows/rubric-read.ts`, and an **API Response** that maps `criteria`. Check the node IDs as in step 6, deploy it, and put its ID in `RUBRIC_READ_FLOW_ID`. The page is built ahead of time, so after adding the ID run `npm run build` again, or redeploy on Vercel, before the button shows.
 
 ### 2. Run the app
 
@@ -131,9 +131,9 @@ There are 16 short made-up drafts, with the right answers decided before running
 - **Pulls are a hint, not proof.** 6 of the 28 didn't match. Three times the verdict was harsher than mine, and three times the AI gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
 - **The three wrong verdicts in the first version were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app gave no marks for those criteria, and the status reader now copes with it.
 
-- **Longer drafts are harder.** On 7 longer made-up drafts (about 900 to 2,400 words) through the live app, 43 of 47 verdicts matched, and one point got half marks when it was really missing.
+- **Longer drafts are harder.** I ran seven longer drafts (about 900 to 2,400 words, five made up and two published student essays) through the live app. An earlier version from the same day (`636b935a`) matched 43 of 47 verdicts, and one point got half marks when it was really missing. Five of them ran again on the version with the AI reader (`f4634953`): 31 of 34, and all three misses were too generous.
 
-These are made-up drafts scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
+It's a small set, mostly made up and scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
 
 ### Reading pasted rubrics
 

@@ -147,7 +147,7 @@ export function RubricPreview({ rubric, onCorrect, onUndo, pasted, onRead, readi
       {parsed.ok && doubt && <p className="text-red-pen">{doubt} Check the list{readButton && ", or let the AI read it"}.</p>}
       {readByAI && (
         <p>
-          Read by the AI. Code found the names and marks of these rows in your text. {readByAI.join(" ")}
+          Read by the AI. Code found these names and marks in your text, but it can't tell if a mark belongs to its row, so compare them. {readByAI.join(" ")}
         </p>
       )}
       <p className="text-ink-soft">

@@ -253,7 +253,7 @@ export function Checker({ canRead, intro, children }: Props) {
                 Bring back my text
               </button>
             )}
-            <span className="text-sm text-ink-soft">Each check and each pull sends your text to Lamatic and the AI model it uses.</span>
+            <span className="text-sm text-ink-soft">Each check, each pull and each rubric the AI reads sends your text to Lamatic and the AI model it uses.</span>
           </div>
         </form>
 

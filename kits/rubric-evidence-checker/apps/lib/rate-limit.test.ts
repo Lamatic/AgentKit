@@ -70,6 +70,17 @@ test("a flood of new visitors never resets an active visitor's count", () => {
   assert.equal(limit("active", 10 * MIN).allowed, true);
 });
 
+test("a visitor whose checks keep failing can't use up the day", () => {
+  const limit = createRateLimiter({ perClient: 5, windowMs: MIN, globalPerDay: 80 });
+  let calls = 0;
+  while (limit("a", calls).allowed && calls < 80) {
+    calls += 1;
+    limit.giveBack("a");
+  }
+  assert.equal(calls, 10);
+  assert.equal(limit("a", MIN).allowed, true, "the next window starts fresh");
+});
+
 test("a check given back frees the visitor's slot but not the day's", () => {
   const limit = createRateLimiter({ perClient: 1, windowMs: MIN, globalPerDay: 2 });
   assert.equal(limit("a", 0).allowed, true);

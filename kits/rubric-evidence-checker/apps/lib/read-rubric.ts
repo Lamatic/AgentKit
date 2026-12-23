@@ -18,17 +18,27 @@ const wordsOf = (s: string) => plain(s).match(/\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}
 
 const toNumber = (s: string) => (/^\d{1,3}(?:[.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : NaN);
 
+const NEGATION = /^(?:not?|never|cannot|without|t)$/; // "t" is what's left of "doesn't"
+
 /**
  * True when the words are in the text, in the same order and close together. They don't have to touch, because a
- * table copied from a PDF mixes the words of neighbouring cells.
+ * table copied from a PDF mixes the words of neighbouring cells. Leaving out a "not" changes the meaning, so that
+ * doesn't count.
  */
 function inOrder(text: string[], words: string[], between: number): boolean {
   if (words.length === 0) return false;
   for (let from = text.indexOf(words[0]); from !== -1; from = text.indexOf(words[0], from + 1)) {
     const end = Math.min(text.length, from + words.length + between);
     let next = 0;
-    for (let i = from; i < end && next < words.length; i++) if (text[i] === words[next]) next++;
-    if (next === words.length) return true;
+    let last = from;
+    let turned = false;
+    for (let i = from; i < end && next < words.length; i++) {
+      if (text[i] !== words[next]) continue;
+      if (i > last + 1 && NEGATION.test(text[last + 1])) turned = true;
+      last = i;
+      next++;
+    }
+    if (next === words.length && !turned) return true;
   }
   return false;
 }
@@ -76,6 +86,7 @@ function settleSections(rows: Row[], notes: string[]): Row[] {
     }
     // the last part of a section sometimes comes back without its heading
     while (rows[i] && !rows[i].section && rows[i].marks === null && rows[i + 1]?.section !== rows[i].name) group.push(rows[i++]);
+    if (group.some((r) => r.marks !== null)) notes.push(`The rows under "${section}" don't add up to its ${marks} marks, so it was kept as one row.`);
     out.push({ name: section, about: group.map((r) => r.name).join("; "), marks, section: "", sectionMarks: null });
   }
   return out;
@@ -121,10 +132,15 @@ export function checkRows(raw: unknown, pasted: string): ReadRubric {
 
   const criteria: Criterion[] = [];
   const notes: string[] = [];
-  for (const row of settleSections(rows, notes)) {
-    const c = toCriterion(row);
-    if (!c) dropped.push(row.name);
-    else if (!criteria.some((old) => old.criterion === c.criterion)) criteria.push({ ...c, id: `C${criteria.length + 1}` });
+  const settled = settleSections(rows, notes);
+  for (const row of settled) {
+    // "Content" under two headings is two criteria, so the heading goes in front to tell them apart
+    const repeated = settled.filter((r) => r.name === row.name).length > 1;
+    const name = repeated && row.section && row.section !== row.name ? `${row.section}: ${row.name}` : row.name;
+    const c = toCriterion({ ...row, name });
+    if (!c) dropped.push(name);
+    else if (criteria.some((old) => old.criterion === c.criterion)) notes.push(`"${name}" was in the list twice, so it's kept once.`);
+    else criteria.push({ ...c, id: `C${criteria.length + 1}` });
   }
   return { criteria, dropped, notes };
 }

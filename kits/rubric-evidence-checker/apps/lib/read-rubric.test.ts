@@ -73,3 +73,24 @@ test("the level worth nothing is never used as the description", () => {
   assert.deepEqual(read([row("Notebook", "5", "0. Notebook has not been kept.")], pasted), [["Notebook", 5]]);
   for (const best of ["0-2 errors", "0 errors"]) assert.deepEqual(read([row("Notebook", "5", best)], `${pasted} ${best}`), [[`Notebook: ${best}`, 5]]);
 });
+
+test("the same name under two headings stays two rows", () => {
+  const pasted = "Report\nContent 10\nStyle 5\nTalk\nContent 20\nStyle 5";
+  const rows = [row("Content", "10", "", "Report"), row("Style", "5", "", "Report"), row("Content", "20", "", "Talk"), row("Style", "5", "", "Talk")];
+  assert.deepEqual(read(rows, pasted), [["Report: Content", 10], ["Report: Style", 5], ["Talk: Content", 20], ["Talk: Style", 5]]);
+});
+
+test("a row that comes twice, and rows that don't fit their heading, get a note", () => {
+  const twice = checkRows([row("Thesis", "10"), row("Thesis", "10")], "Thesis 10");
+  assert.equal(twice.criteria.length, 1);
+  assert.match(twice.notes.join(), /"Thesis" was in the list twice/);
+  const rows = ["Content", "Style", "Sources"].map((name) => row(name, "20", "", "Report", "40"));
+  const merged = checkRows(rows, "Report 40\nContent 20\nStyle 20\nSources 20");
+  assert.deepEqual(merged.criteria.map((c) => c.marks), [40]);
+  assert.match(merged.notes.join(), /"Report" don't add up to its 40 marks/);
+});
+
+test("a \"not\" can't be left out", () => {
+  assert.deepEqual(read([row("Does use Wikipedia")], "Does not use Wikipedia"), []);
+  assert.deepEqual(read([row("Does not use Wikipedia")], "Does not use Wikipedia"), [["Does not use Wikipedia", null]]);
+});

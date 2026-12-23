@@ -92,7 +92,7 @@ The two flows are separate: `rubric-read` only fills in the rubric box, and the 
 - `LAMATIC_PROJECT_ID`: Lamatic project ID (Studio → Settings → Project).
 - `LAMATIC_API_KEY`: Lamatic API key (Studio → Settings → API Keys).
 - `RUBRIC_CHECK_FLOW_ID`: ID of the deployed `rubric-check` flow.
-- `RUBRIC_READ_FLOW_ID` (optional): ID of the deployed `rubric-read` flow. Without it the "Let the AI read it" button isn't shown.
+- `RUBRIC_READ_FLOW_ID` (optional): ID of the deployed `rubric-read` flow. Without it the "Let the AI read it" button isn't shown. Build or redeploy the app after adding it.
 - `CHECKS_PER_10_MIN` (optional): checks one visitor can run every 10 minutes, default 5.
 - `CHECKS_PER_DAY` (optional): checks everyone together can run per day, default 80.
 
