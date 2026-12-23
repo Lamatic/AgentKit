@@ -150,8 +150,16 @@ function withoutPasteMarks(text: string, keepHyphen: boolean): string {
 }
 
 // quote marks / punctuation the model sometimes adds around a copied passage
-const WRAPPERS = /^(?:["'`«»\u2018-\u201f(\s…]|\.{3})+|["'`«»\u2018-\u201f\s]+$/g;
-const TRAILING_PUNCT = /[.,;:!?'")]+$/;
+const WRAP_START = /^(?:["'`«»\u2018-\u201f(\s…]|\.{3})+/;
+const WRAP_END = /["'`«»\u2018-\u201f\s]/;
+const TRAILING_PUNCT = /[.,;:!?'")]/;
+
+/** Drops matching characters from the end. A pattern like /\s+$/ takes minutes on a long run in the middle of a text. */
+function dropEnd(s: string, chars: RegExp): string {
+  let end = s.length;
+  while (chars.test(s.charAt(end - 1))) end--;
+  return s.slice(0, end);
+}
 
 function paragraphStarts(draft: string): number[] {
   const starts = [0];
@@ -163,7 +171,7 @@ function paragraphStarts(draft: string): number[] {
 
 /** The quote the way it gets matched: without the quote marks the model sometimes wraps it in. */
 export function cleanQuote(quote: string): string {
-  return quote.replace(WRAPPERS, "");
+  return dropEnd(quote.replace(WRAP_START, ""), WRAP_END);
 }
 
 // letters, digits and combining marks (accents, and vowel signs in scripts like Devanagari),
@@ -251,7 +259,7 @@ export function findAll(index: DraftIndex, quote: string): { start: number; end:
   for (const reading of index.readings) {
     const { norm, map, ends, clean } = reading();
     const plain = normalizeWithMap(cleanQuote(clean(quote))).norm;
-    for (const needle of new Set([plain, plain.replace(TRAILING_PUNCT, "")])) {
+    for (const needle of new Set([plain, dropEnd(plain, TRAILING_PUNCT)])) {
       if (!needle) continue;
       const hits = [];
       let at = norm.indexOf(needle);

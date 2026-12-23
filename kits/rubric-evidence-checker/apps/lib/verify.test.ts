@@ -396,3 +396,10 @@ test("a short title counts only for a title criterion, on its own line near the 
   assert.equal(status("Has a creative title", "Results", "x ".repeat(200) + "\n" + essay), "unverified", "too far down");
   assert.equal(status("Has a creative title", "Food for Change"), "unverified", "not in the draft");
 });
+
+test("a long run of spaces doesn't slow the matcher down", () => {
+  const started = performance.now();
+  for (const run of [" ", "\n", "'", "."]) findQuote("Some words that are really in this draft.", `x${run.repeat(50_000)}x`);
+  assert.ok(performance.now() - started < 2_000);
+  assert.equal(findQuote("We shipped it on Friday.", `  "We shipped it"${" ".repeat(9)}`).found, true);
+});

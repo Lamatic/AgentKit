@@ -17,6 +17,7 @@ export const LIMITS = {
   maxRubricChars: 10_000,
   maxBriefChars: 3_000,
   maxDraftChars: 60_000,
+  maxQuoteChars: 5_000,
   minDraftWords: 30,
 } as const;
 

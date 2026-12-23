@@ -163,7 +163,9 @@ export async function pullLine(input: CheckInput & { quote: string }): Promise<P
   const ready = readInput(input);
   if (!ready.ok) return ready;
 
-  const pulled = removeLine(ready.draft, typeof input.quote === "string" ? input.quote : "");
+  // the quote comes back from the browser, so its length can't be trusted
+  const quote = typeof input.quote === "string" && input.quote.length <= LIMITS.maxQuoteChars ? input.quote : "";
+  const pulled = removeLine(ready.draft, quote);
   if (!pulled) return { ok: false, error: "That line isn't in your draft any more. Check your draft again first." };
   if (countWords(pulled.draft) < LIMITS.minDraftWords) {
     return { ok: false, error: "There wouldn't be enough of your draft left to check without this line." };
