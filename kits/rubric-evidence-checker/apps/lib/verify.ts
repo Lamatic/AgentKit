@@ -304,6 +304,12 @@ export function toModelStatus(value: unknown): ModelStatus | null {
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const wordCount = (s: string) => (withoutPasteMarks(s, false).replaceAll(BLANK, "").match(/\S*[\p{L}\p{N}]\S*/gu) ?? []).length;
 
+/** A title can be shorter than other evidence, if the criterion asks for one and it has a line to itself near the top. */
+function isTitle(criterion: string, draft: string, start: number, end: number): boolean {
+  return /\btitle\b/i.test(criterion) && start < 300 &&
+    /(?:^|\n)[^\p{L}\p{N}\n]*(?:title:\s*)?$/iu.test(draft.slice(0, start)) && /^[^\p{L}\p{N}\n]*(?:\n|$)/u.test(draft.slice(end));
+}
+
 export function checkResults(criteria: Criterion[], raw: unknown, draft: string): CheckReport {
   const index = indexDraft(draft);
   const issues: string[] = [];
@@ -333,16 +339,12 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
     const base = { id: c.id, criterion: c.criterion, marks: c.marks };
     const noMatch: QuoteMatch = { found: false, paragraph: null, start: null, end: null };
 
-    if (duplicated.has(c.id)) {
+    if (!r || duplicated.has(c.id)) {
       return {
-        ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch,
-        reasoning: "", nextStep: "", note: "The model gave more than one answer for this criterion, so it isn't counted. Run the check again.",
-      };
-    }
-    if (!r) {
-      return {
-        ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch,
-        reasoning: "", nextStep: "", note: "The model did not return a result for this criterion. Run the check again.",
+        ...base, modelStatus: null, status: "not_assessed", quote: "", match: noMatch, reasoning: "", nextStep: "",
+        note: r
+          ? "The model gave more than one answer for this criterion, so it isn't counted. Run the check again."
+          : "The model did not return a result for this criterion. Run the check again.",
       };
     }
 
@@ -369,13 +371,11 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
     }
 
     // met / partial only count if the quote is actually in the draft
-    if (!quote) {
-      return {
-        ...base, modelStatus, status: "unverified", quote, match: noMatch, reasoning, nextStep,
-        note: "Marked as covered but no quote was given as evidence, so it isn't counted.",
-      };
-    }
-    let match = findQuote(index, quote);
+    let match = noMatch;
+    const unverified = (note: string): CheckedResult => ({ ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep, note });
+    if (!quote) return unverified("Marked as covered but no quote was given as evidence, so it isn't counted.");
+
+    match = findQuote(index, quote);
     let note: string | null = null;
     const piece = match.found ? null : longestPiece(index, quote);
     if (piece) {
@@ -384,18 +384,13 @@ export function checkResults(criteria: Criterion[], raw: unknown, draft: string)
       note = "The AI joined several passages here. All of them are in your draft, and this is the longest.";
     }
     if (!match.found) {
-      return {
-        ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
-        note: "The quote given as evidence isn't in your draft word for word, so this isn't counted. Check this criterion yourself.",
-      };
+      return unverified("The quote given as evidence isn't in your draft word for word, so this isn't counted. Check this criterion yourself.");
     }
     // count the words in what actually matched in the draft, not in the model's text,
     // which can have an ellipsis or other punctuation the matcher dropped
-    if (wordCount(draft.slice(match.start!, match.end!)) < MIN_QUOTE_WORDS) {
-      return {
-        ...base, modelStatus, status: "unverified", quote, match, reasoning, nextStep,
-        note: `The evidence is too short (under ${MIN_QUOTE_WORDS} words) to show this criterion is covered, so it isn't counted.`,
-      };
+    const { start, end } = match as { start: number; end: number };
+    if (wordCount(draft.slice(start, end)) < MIN_QUOTE_WORDS && !isTitle(c.criterion, draft, start, end)) {
+      return unverified(`The evidence is too short (under ${MIN_QUOTE_WORDS} words) to show this criterion is covered, so it isn't counted.`);
     }
     return { ...base, modelStatus, status: modelStatus, quote, match, reasoning, nextStep, note };
   });

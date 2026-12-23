@@ -382,3 +382,17 @@ test("long runs of spaces and dashes don't slow the search down", () => {
   for (const piece of [" ", " -", "- ", "[1 ", "20 "]) findQuote(`We started. ${piece.repeat(Math.floor(50_000 / piece.length))} We ended.`, "a line that nobody wrote");
   assert.ok(performance.now() - start < 1500);
 });
+
+test("a short title counts only for a title criterion, on its own line near the top", () => {
+  const essay = "Food as Change\n\nFood brings people together. My family cooks every Sunday, and Food as Change is what we call it.\n\nResults\n\nWe ate well.";
+  const status = (criterion: string, quote: string, draft = essay) =>
+    checkResults([{ id: "C1", criterion, marks: 5 }], [{ criterion_id: "C1", status: "met", evidence_quote: quote }], draft).results[0].status;
+  assert.equal(status("Has a creative title", "Food as Change"), "met");
+  assert.equal(status("Has a creative title", "Food as Change", "# " + essay), "met");
+  assert.equal(status("Has a creative title", "Food as Change", "Sam Lee\nTitle: " + essay), "met");
+  assert.equal(status("Has a clear conclusion", "Food as Change"), "unverified");
+  assert.equal(status("Has a creative title", "Food brings people"), "unverified", "part of a sentence isn't a title");
+  assert.equal(status("Has a creative title", "Food as", essay), "unverified", "half a title isn't one");
+  assert.equal(status("Has a creative title", "Results", "x ".repeat(200) + "\n" + essay), "unverified", "too far down");
+  assert.equal(status("Has a creative title", "Food for Change"), "unverified", "not in the draft");
+});
