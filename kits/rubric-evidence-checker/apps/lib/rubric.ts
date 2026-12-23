@@ -240,7 +240,7 @@ function foldDetails(items: Item[]): Item[] {
   return out.map((i) => (i.text.length > LIMITS.maxCriterionChars && isParent(i) ? { ...i, text: clip(i.text) } : i));
 }
 
-export type ParseResult = { ok: true; criteria: Criterion[] } | { ok: false; error: string };
+export type ParseResult = { ok: true; criteria: Criterion[] } | { ok: false; error: string; /** set when there are too many, so the extra rows can be removed */ criteria?: Criterion[] };
 
 export function parseRubric(raw: string): ParseResult {
   if (typeof raw !== "string" || raw.trim().length === 0) {
@@ -275,9 +275,13 @@ export function parseRubric(raw: string): ParseResult {
       };
     }
     criteria.push({ id: `C${criteria.length + 1}`, criterion: text, marks: cleanMarks });
-    if (criteria.length > LIMITS.maxCriteria) {
-      return { ok: false, error: `Found more than ${LIMITS.maxCriteria} criteria. Keep one criterion per line and remove descriptor text.` };
-    }
+  }
+  if (criteria.length > LIMITS.maxCriteria) {
+    return {
+      ok: false,
+      error: `Found ${criteria.length} criteria, and the limit is ${LIMITS.maxCriteria}. Remove the rows that aren't criteria.`,
+      criteria: criteria.slice(0, 100),
+    };
   }
 
   if (criteria.length === 0) {

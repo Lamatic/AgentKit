@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { pullLine, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
 import { judgePull, wasPulled, type PullVerdict } from "@/lib/pull";
 import { sentenceRanges, type Range } from "@/lib/sentences";
@@ -86,13 +86,23 @@ type CriterionProps = {
 function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }: CriterionProps) {
   const s = STATUS[r.status];
   const got = awardedMarks(r);
+  const answer = useRef<HTMLDivElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (pulling) asked.current = true;
+    else if (asked.current) {
+      // the button is replaced by the answer, so the focus moves there
+      asked.current = false;
+      if (pull) answer.current?.focus({ preventScroll: true });
+    }
+  }, [pulling, pull]);
   return (
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 border-t border-line py-5 first:border-t-0">
       <PenMark status={r.status} className="mt-0.5" />
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <div className="flex items-start justify-between gap-4">
           <p className="font-medium leading-snug">
-            <span className="mr-2 text-ink-soft">{r.id}</span>
+            <span className="mr-1 text-ink-soft">{r.id}</span>{" "}
             {r.criterion}
           </p>
           {r.marks !== null && (
@@ -136,15 +146,16 @@ function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }:
         {(r.status === "met" || r.status === "partial") && !pull && (
           <button
             type="button"
-            onClick={onPull}
-            disabled={busy}
+            // aria-disabled keeps the keyboard focus here while the pull runs
+            onClick={() => !busy && onPull()}
+            aria-disabled={busy}
             aria-label={`Pull this line and check ${r.id} without it`}
-            className="mt-2 min-h-11 text-sm font-medium underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink disabled:cursor-wait disabled:opacity-50"
+            className="mt-2 min-h-11 text-sm font-medium underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
           >
             {pulling ? "Checking without this line…" : "Pull this line"}
           </button>
         )}
-        <div aria-live="polite">
+        <div ref={answer} tabIndex={-1} aria-live="polite" className="outline-none">
           {error && <p className="mt-2 text-sm text-red-pen">{error}</p>}
           {pull && <PullResult before={r} pull={pull} draft={draft} />}
         </div>
@@ -239,7 +250,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
           <HighlightedDraft draft={input.draft} results={report.results} pulled={pulledLines} />
 
           {(summary || summaryNote || priorities.length > 0) && (
-            <div className="border-t border-line bg-paper px-5 py-6 sm:pl-[4.25rem]">
+            <div className="border-t border-line bg-paper [overflow-wrap:anywhere] px-5 py-6 sm:pl-[4.25rem]">
               {summary && <p className="font-serif text-lg italic leading-relaxed text-red-pen">{summary}</p>}
               {summaryNote && <p className="mt-3 text-sm text-ink-soft">{summaryNote}</p>}
               {priorities.length > 0 && (

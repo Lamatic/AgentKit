@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { parseRubric, rubricText, type Criterion } from "@/lib/rubric";
 
 type Props = {
@@ -10,6 +10,68 @@ type Props = {
   disabled: boolean;
 };
 
+const MAX_MARKS = 999;
+
+/** "2,5" and "10%" are fine. Null when it's empty, undefined when it can't be marks. */
+function readMarks(typed: string): number | null | undefined {
+  const plain = typed.trim().replace(/%$/, "").trim().replace(",", ".");
+  if (plain === "") return null;
+  if (!/^\d{1,3}(?:\.\d+)?$/.test(plain)) return undefined;
+  const marks = Math.round(Number(plain) * 100) / 100;
+  return marks > 0 ? marks : undefined;
+}
+
+type RowProps = { c: Criterion; disabled: boolean; canRemove: boolean; onMarks: (marks: number | null) => void; onRemove: () => void };
+
+function Row({ c, disabled, canRemove, onMarks, onRemove }: RowProps) {
+  // what's being typed, or null when the box shows the criterion's own marks
+  const [typed, setTyped] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(false);
+
+  function commit() {
+    if (typed === null) return;
+    const marks = readMarks(typed);
+    setWrong(marks === undefined);
+    setTyped(null);
+    if (marks !== undefined && marks !== c.marks) onMarks(marks);
+  }
+
+  return (
+    <li className="py-1">
+      <div className="flex items-center gap-1">
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.criterion}</span>
+        <input
+          value={typed ?? c.marks ?? ""}
+          onChange={(e) => setTyped(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault(); // Enter would send the form
+            commit();
+          }}
+          inputMode="decimal"
+          disabled={disabled}
+          placeholder="–"
+          aria-label={`Marks for ${c.criterion}`}
+          className="h-10 w-14 shrink-0 rounded border border-line bg-paper px-2 text-right tabular-nums focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={disabled || !canRemove}
+          aria-label={`Remove ${c.criterion}`}
+          className="grid size-11 shrink-0 place-items-center text-lg text-ink-soft hover:text-red-pen disabled:opacity-30"
+        >
+          ×
+        </button>
+      </div>
+      <p role="status" className={wrong ? "pb-1 pr-3 text-red-pen" : "sr-only"}>
+        {wrong && `Marks have to be a number from 0.01 to ${MAX_MARKS}, so they weren't changed.`}
+      </p>
+    </li>
+  );
+}
+
 /** What the app understood from the pasted rubric, before a check is spent on it. Plain code, nothing is sent. */
 export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
   const heading = useRef<HTMLParagraphElement>(null);
@@ -20,7 +82,8 @@ export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
   );
   if (!rubric.trim()) return null;
   const parsed = parseRubric(rubric);
-  if (!parsed.ok) {
+  const criteria = parsed.criteria;
+  if (!parsed.ok && !criteria) {
     return (
       <div className="text-sm">
         <p className="text-red-pen">{parsed.error}</p>
@@ -29,20 +92,15 @@ export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
     );
   }
 
-  const { criteria } = parsed;
-  const marked = criteria.filter((c) => c.marks !== null).length;
+  if (!criteria) return null;
+  const rows = criteria;
+  const marked = rows.filter((c) => c.marks !== null).length;
   const total = Math.round(criteria.reduce((sum, c) => sum + (c.marks ?? 0), 0) * 100) / 100;
 
   function remove(id: string) {
-    onCorrect(rubricText(criteria.filter((c) => c.id !== id)));
+    onCorrect(rubricText(rows.filter((c) => c.id !== id)));
     // the button that had the focus is gone now
     heading.current?.focus();
-  }
-
-  function setMarks(changed: Criterion, typed: string) {
-    const n = Number(typed);
-    const marks = typed.trim() !== "" && n > 0 && n < 1000 ? Math.round(n * 100) / 100 : null;
-    if (marks !== changed.marks) onCorrect(rubricText(criteria.map((c) => (c.id === changed.id ? { ...c, marks } : c))));
   }
 
   return (
@@ -51,39 +109,21 @@ export function RubricPreview({ rubric, onCorrect, onUndo, disabled }: Props) {
         Read as {criteria.length} {criteria.length === 1 ? "criterion" : "criteria"}
         {marked === criteria.length && `, ${total} marks in total`}
       </p>
+      {!parsed.ok && <p className="text-red-pen">{parsed.error}</p>}
       <p className="text-ink-soft">
         {marked > 0 && marked < criteria.length && "Some have no marks, so they will all count the same. "}
         Check this before you run it. Remove rows that aren&apos;t criteria and fix the marks.
       </p>
       <ol className="mt-2 max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line bg-paper pl-3">
-        {criteria.map((c) => (
-          <li key={`${c.id} ${c.criterion} ${c.marks}`} className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 py-1.5 [overflow-wrap:anywhere]">{c.criterion}</span>
-            <input
-              defaultValue={c.marks ?? ""}
-              onBlur={(e) => setMarks(c, e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault(); // Enter would send the form
-                e.currentTarget.blur();
-              }}
-              inputMode="decimal"
-              maxLength={6}
-              disabled={disabled}
-              placeholder="–"
-              aria-label={`Marks for ${c.criterion}`}
-              className="h-9 w-14 shrink-0 rounded border border-transparent bg-transparent text-right tabular-nums hover:border-line focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
-            />
-            <button
-              type="button"
-              onClick={() => remove(c.id)}
-              disabled={disabled || criteria.length === 1}
-              aria-label={`Remove ${c.criterion}`}
-              className="grid size-11 shrink-0 place-items-center text-lg text-ink-soft hover:text-red-pen disabled:opacity-30"
-            >
-              ×
-            </button>
-          </li>
+        {rows.map((c) => (
+          <Row
+            key={`${c.id} ${c.criterion}`}
+            c={c}
+            disabled={disabled}
+            canRemove={rows.length > 1}
+            onMarks={(marks) => onCorrect(rubricText(rows.map((r) => (r.id === c.id ? { ...r, marks } : r))))}
+            onRemove={() => remove(c.id)}
+          />
         ))}
       </ol>
       {undo}

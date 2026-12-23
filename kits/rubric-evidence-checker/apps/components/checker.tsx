@@ -42,17 +42,29 @@ export function Checker() {
   const edited = checked !== null && (["rubric", "brief", "draft"] as const).some((k) => checked.input[k] !== { rubric, brief, draft }[k]);
 
   // on a phone the results start below the screen, so without this it looks like nothing happened
-  const run = checked?.run;
+  const run = checked?.run ?? 0;
+  const shownRun = useRef(0);
   useEffect(() => {
-    if (run === undefined) return;
+    // the button row can change height until the check is over, so the scroll waits for that
+    if (pending || run === shownRun.current) return;
+    shownRun.current = run;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     resultsRef.current?.focus({ preventScroll: true });
     resultsRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-  }, [run]);
+  }, [run, pending]);
+
+  // nothing is stored, so a refresh would lose the draft
+  const own = draft.trim() !== "" && draft !== SAMPLE_DRAFT;
+  useEffect(() => {
+    if (!own) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [own]);
 
   function loadSample() {
-    const own = [rubric, brief, draft].some((s) => s.trim()) && draft !== SAMPLE_DRAFT;
-    if (own) setReplaced({ rubric, brief, draft });
+    const typed = [rubric, brief, draft].some((s) => s.trim()) && draft !== SAMPLE_DRAFT;
+    if (typed) setReplaced({ rubric, brief, draft });
     setRubric(SAMPLE_RUBRIC);
     setBrief(SAMPLE_BRIEF);
     setDraft(SAMPLE_DRAFT);
