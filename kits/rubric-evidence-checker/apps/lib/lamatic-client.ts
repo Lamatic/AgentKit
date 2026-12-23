@@ -10,14 +10,17 @@ import config from "../../lamatic.config.ts";
  */
 export class UserFacingError extends Error {}
 
+/** The AI step gave no answer. That's nearly always its limit of calls a minute, so trying again soon can work. */
+export class BusyError extends UserFacingError {}
+
 const TIMEOUT_MS = 120_000;
 
-/** The env var that holds the flow's ID, as declared in lamatic.config.ts. */
-export const FLOW_ENV_KEY = config.steps[0].envKey;
+/** The env vars that hold the flows' IDs, as declared in lamatic.config.ts. The second flow is optional. */
+export const [FLOW_ENV_KEY, READER_ENV_KEY] = config.steps.map((s) => s.envKey);
 
 /** The first setting that's missing, or null if the flow can be called. */
-export function missingSetting(): string | null {
-  return ["LAMATIC_API_URL", "LAMATIC_PROJECT_ID", "LAMATIC_API_KEY", FLOW_ENV_KEY].find((k) => !process.env[k]) ?? null;
+export function missingSetting(flowKey: string): string | null {
+  return ["LAMATIC_API_URL", "LAMATIC_PROJECT_ID", "LAMATIC_API_KEY", flowKey].find((k) => !process.env[k]) ?? null;
 }
 
 function client(): Lamatic {
@@ -32,9 +35,11 @@ function client(): Lamatic {
   return new Lamatic({ endpoint, projectId, apiKey });
 }
 
+/** `listField` is the list the flow answers with. */
 export async function executeFlow(
   flowId: string,
   payload: Record<string, string>,
+  listField: string,
   timeoutMs = TIMEOUT_MS,
 ): Promise<Record<string, unknown>> {
   const lamatic = client();
@@ -42,7 +47,7 @@ export async function executeFlow(
   // the SDK has no timeout of its own
   const tooLong = new Promise<never>((_, reject) => {
     timer = setTimeout(
-      () => reject(new UserFacingError(`The check took longer than ${Math.round(timeoutMs / 1000)} seconds. Try a shorter draft.`)),
+      () => reject(new UserFacingError(`The check took longer than ${Math.round(timeoutMs / 1000)} seconds. Try a shorter text.`)),
       timeoutMs,
     );
   });
@@ -58,10 +63,9 @@ export async function executeFlow(
     }
     if (!res.result) throw new UserFacingError("The AI service didn't send back a result. Please try again.");
     // when the model is busy or over its limit, the flow still says "success", with every field left empty
-    const results = unwrap(res.result.results);
-    if (!Array.isArray(results) || results.length === 0) {
-      console.error("The AI step sent back no results. See the flow's logs in Lamatic Studio.");
-      throw new UserFacingError("The AI didn't answer, most likely because it's busy. Nothing was marked. Please try again in a minute.");
+    if (!Array.isArray(unwrap(res.result[listField]))) {
+      console.error(`The AI step sent back no ${listField}. See the flow's logs in Lamatic Studio.`);
+      throw new BusyError("The AI didn't answer, most likely because it's busy. Please try again in a minute.");
     }
     return res.result;
   } finally {

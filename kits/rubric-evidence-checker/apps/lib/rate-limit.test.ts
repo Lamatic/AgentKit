@@ -69,3 +69,14 @@ test("a flood of new visitors never resets an active visitor's count", () => {
   assert.equal(limit("active", 2).allowed, false);
   assert.equal(limit("active", 10 * MIN).allowed, true);
 });
+
+test("a check given back frees the visitor's slot but not the day's", () => {
+  const limit = createRateLimiter({ perClient: 1, windowMs: MIN, globalPerDay: 2 });
+  assert.equal(limit("a", 0).allowed, true);
+  limit.giveBack("a");
+  limit.giveBack("a");
+  limit.giveBack("nobody");
+  assert.equal(limit("a", 1).allowed, true);
+  assert.equal(limit("a", 2).allowed, false, "giving back twice doesn't add extra checks");
+  assert.deepEqual([limit("b", 3).allowed, limit("b", 3)], [false, { allowed: false, reason: "daily", retryAfterSeconds: 86400 }]);
+});

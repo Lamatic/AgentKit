@@ -18,8 +18,10 @@ Asking a chatbot "does my essay meet this rubric?" doesn't really fix it. It usu
 
 I split the work so the LLM only does the part it's good at, and plain code does the rest.
 
-1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%", "/10", "Method: 10", marks on the next line, and tables with one row per criterion. The list shows up under the box as you type. You can remove rows and fix marks there before you use a check.
-2. **The LLM judges coverage.** One Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt tells it not to write any part of the assignment.
+1. **Code parses the rubric.** The app turns the pasted rubric into a list of criteria with IDs and marks. It handles bullets, numbering, "(10 marks)", "[10]", "10 pts", "20%", "/10", "Method: 10", marks on the next line, and tables with one row per criterion. The list shows up under the box as you type, with a warning when something looks off (the marks don't add up to the total, or a row looks like "Excellent"). You can remove rows and fix marks there before you use a check.
+
+   Tables and PDFs often paste as a mess of loose lines. For those there's **Let the AI read it**: a second small flow (`rubric-read`) copies out the criteria, and `apps/lib/read-rubric.ts` looks for every name and number in what you pasted. A row or a mark that isn't there is dropped, the same rule as for the draft: no evidence, no row.
+2. **The LLM judges coverage.** The main Lamatic flow (`rubric-check`) goes through each criterion and returns met / partial / missing, a word-for-word quote from the draft, a short reason and one next step. The prompt tells it not to write any part of the assignment.
 3. **Code checks the evidence.** `apps/lib/verify.ts` looks for every quote in the draft. It ignores case, extra spaces, curly vs straight quotes and dash styles, but not the actual words. A quote can't be cut inside a word or number either, and it can't leave out a "not" right next to it, because "the team can" isn't what "the team can't finish" says. It also reads past what a paste adds: bold marks, bullets, and words a PDF split over two lines. If a "met" or "partial" quote isn't in the draft, or is too short to prove anything (under 4 words, unless it's the title and the criterion asks for one), the criterion becomes **unverified** and gets nothing. The same check also runs inside the Lamatic flow as a Code step, so anyone calling the flow without this app gets checked quotes too.
 4. **Code calculates coverage.** If every criterion has marks, coverage is weighted by marks (met = full, partial = half). The LLM never gives the number.
 5. **You can pull the line.** A real quote only proves the sentence exists. Click **Pull this line** and the app takes every sentence the quote touches out of the draft, runs the same check again, and tells you how many sentences went and if the criterion **rests on them alone**, **gets weaker**, or **holds** because there's other evidence (and shows which line). It only says "holds" if the backup quote is in your original draft too.
@@ -47,7 +49,7 @@ I didn't invent the test, I turned it into something a student can click. Resear
 - **No evidence, no credit.** A rubric checker is only useful if you can trust its "met". Asking for an exact quote and checking it in code means the student can see the proof for themselves.
 - **Feedback, not ghostwriting.** Next steps say *what* to add ("name one concrete action, who does it and when"), never the actual sentences. That keeps it on the right side of academic integrity rules.
 - **Coverage, not a grade.** It tells you how much of the rubric your draft clearly addresses. It doesn't predict marks, because judging quality is the marker's job.
-- **One flow, kept simple.** One structured call keeps it fast and cheap, and code does the checking. The app checks the answer again itself, so it still works if you leave the Code step out.
+- **One call per check.** One structured call keeps it fast and cheap, and code does the checking. The AI only reads the rubric when you ask it to, because each call counts against the limits and a clean list doesn't need it. The app checks the answer again itself, so it still works if you leave the Code step out.
 - **The model doesn't get the last word on priorities.** "Fix these first" in `apps/lib/priorities.ts` only lists criteria the checker says still need work. The model's `top_priorities` set the order, and when it writes "C5: be specific" its wording is kept for that criterion. Free text with no criterion ID is dropped, because it can't be tied to a criterion (in testing the model also sent just "C4", "C5"). A criterion whose evidence was rejected says "check this one yourself" instead of reusing the advice the model wrote for its rejected verdict.
 - **Problems are shown, not hidden.** Weird statuses, skipped criteria and duplicate results show up as "not assessed" with a note instead of being guessed, and the page says the score is incomplete. If nothing in the AI's answer is usable there's no score at all, because 0% would look like a verdict. And if the checker overrules any of the AI's verdicts, the AI's overall summary is hidden, because it was written before the check and could still say the draft is ready.
 
@@ -58,12 +60,12 @@ I didn't invent the test, I turned it into something a student can click. Resear
 - A real quote proves the criterion is *addressed*, not that it's done *well*. Met vs partial is still the model's call, so the reason is shown next to each one.
 - Pulling a line is one more AI answer, and the model can change its mind between runs. Treat the result as a hint about where your draft is thin, not proof.
 - If the AI joins several real passages with "...", the app checks each piece and shows the longest. It can't check that the joined version means what you meant.
-- Criteria that can't be judged from the text (submitted on time, file format) are marked missing with a note, and that lowers the score. Remove them from the list under the rubric box first.
+- Points a draft can't show, like "submitted on time" or "class participation", are left out of the check and the score and listed for you instead. Only the common wordings are recognised, so remove others from the list first, or they'll be marked missing and lower the score.
 - Words are counted by the spaces between them, so drafts in Chinese, Japanese or Thai won't get credit.
-- Pasted rubrics are often read with mistakes, so check the list before you run it. I tried 20 rubrics published by schools and universities that the parser wasn't built on: 2 came out exactly right, and 10 had every real criterion with at most 3 stray rows (titles, headers) to remove. The layouts were rebuilt from the web pages, so a paste from Word or a PDF can be worse. You can remove rows and fix marks under the rubric box.
+- Without the AI, pasted tables and PDFs are usually read with mistakes, and even with it 2 of 20 went wrong (see below). Check the list before you run it.
 - Limits: up to 25 criteria, 60,000 characters of draft, and at least 30 words.
-- Free AI keys only allow a few calls a minute (15 for the model I used, shared by everyone on the demo). When the AI is busy, the app says so and marks nothing, and the built-in example shows its saved answer.
-- Each check, and each line you pull, is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
+- Free AI keys only allow a few calls a minute (15 for the model I used, shared by everyone on the demo). When the AI is busy, the app waits and tries again twice by itself, for up to about 50 seconds. If it's still busy it says so and marks nothing. That covers a few people at once, but a whole class pressing the button together needs a paid key. The built-in example shows its saved answer instead.
+- Each check, each line you pull and each rubric the AI reads is one LLM call on your Lamatic credentials. The app limits how many checks run (5 per visitor every 10 minutes and 80 a day by default, which fits Lamatic's free plan of 100 requests a day, see `CHECKS_PER_10_MIN` and `CHECKS_PER_DAY`). Those limits live in server memory, so each server instance counts on its own. There's no login, so for a real public launch put a shared rate limit (Redis or your host's) and sign-in in front.
 
 ## Prerequisites
 
@@ -82,6 +84,8 @@ I didn't invent the test, I turned it into something a student can click. Resear
 5. Map the **API Response** to `summary`, `results` and `top_priorities` from the Generate JSON node, and `verified` and `coverage` from the Code step, as in `flows/rubric-check.ts`.
 6. **Check the node IDs.** Studio names nodes itself, so yours may not match mine. The user prompt reads `{{triggerNode_1.output.brief}}`, `{{triggerNode_1.output.criteria}}` and `{{triggerNode_1.output.draft}}`: if your API Request node has a different ID, replace all three `triggerNode_1` with it, otherwise the model gets empty inputs. Do the same in the response mapping if your Generate JSON node isn't `InstructorLLMNode_178`, and at the start of the Code step, which reads both. Run Studio's test with the example input and check that the answer mentions your criteria.
 7. Deploy the flow and copy its Flow ID.
+
+**Optional: the flow that reads messy rubrics.** Without it the app works the same, only the **Let the AI read it** button isn't shown. Create a second flow named `rubric-read` with an **API Request** trigger (`{ "rubric": "string" }`), a **Generate JSON** node with the prompts from `prompts/rubric-read_instructor-llmnode-310_system_0.md` and `prompts/rubric-read_instructor-llmnode-310_user_1.md` and the schema from `flows/rubric-read.ts`, and an **API Response** that maps `criteria`. Check the node IDs as in step 6, deploy it, and put its ID in `RUBRIC_READ_FLOW_ID`.
 
 ### 2. Run the app
 
@@ -109,11 +113,13 @@ npm run eval
 
 ### 3. Deploy to Vercel
 
-Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence-checker/apps`) and set the same four environment variables.
+Use the deploy link in `lamatic.config.ts` (root directory `kits/rubric-evidence-checker/apps`) and set the same four environment variables, plus `RUBRIC_READ_FLOW_ID` if you made the second flow.
 
 ## How well it did
 
-I wrote 16 short drafts and their right answers before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each of them once through this version of the flow on 23 December 2026 (Gemini 3.5 Flash Lite, with the Test button in Lamatic Studio) and put the answers through the app's own checking code.
+### Checking drafts
+
+There are 16 short made-up drafts, with the right answers decided before running them. Some are traps: one tells the checker to mark everything as met, one only promises its sources, one says it had no control group, one is in Hindi and one is a messy PDF paste. I ran each of them once through this version of the flow on 23 December 2026 (Gemini 3.5 Flash Lite, with the Test button in Lamatic Studio) and put the answers through the app's own checking code.
 
 | | First version, 13 drafts | This version, same 13 drafts | This version, 3 newer drafts |
 |---|---|---|---|
@@ -125,7 +131,22 @@ I wrote 16 short drafts and their right answers before running them. Some are tr
 - **Pulls are a hint, not proof.** 6 of the 28 didn't match. Three times the verdict was harsher than mine, and three times the AI gave partial credit to a weak leftover line. It never said a criterion "holds" when I expected it not to.
 - **The three wrong verdicts in the first version were one broken answer.** On the Hindi draft the AI's JSON leaked into its own status field (`met},{criterion_id:`). The app gave no marks for those criteria, and the status reader now copes with it.
 
-These are short drafts I wrote myself, scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
+- **Longer drafts are harder.** On 7 longer made-up drafts (about 900 to 2,400 words) through the live app, 43 of 47 verdicts matched, and one point got half marks when it was really missing.
+
+These are made-up drafts scored on one run, so read this as a sanity check and not a benchmark. Run it on your own model before trusting it.
+
+### Reading pasted rubrics
+
+20 rubrics based on ones published by schools and universities, pasted as tables, lists and PDF text. Neither reader had been tuned on them, the right answers were fixed first, and each was run once on 23 December 2026. "Right" means every row there, no extra ones, and every mark correct.
+
+| | Right | 1 to 3 extra rows | Wrong | Refused with a message |
+|---|---|---|---|---|
+| Plain code only | 0 | 4 | 5 | 11 |
+| AI, then checked by code | 18 | 0 | 2 | 0 |
+
+- One miss was my code's fault: the rows under one heading added up to 45 where the rubric said 48, so it merged them into one. Now it keeps the rows and shows a note. In the other, the PDF had moved a row's name to the end of the page. Both lists came with a warning.
+- The 18 is for the version before that fix. I haven't tested the new one on fresh rubrics.
+- This set is on purpose full of tables and PDFs. The plain reader does much better on simple lists. The pages were rebuilt from their text, so a paste from your PDF viewer can look different.
 
 ## Environment variables
 
@@ -135,6 +156,7 @@ These are short drafts I wrote myself, scored on one run, so read this as a sani
 | `LAMATIC_PROJECT_ID` | Studio → Settings → Project |
 | `LAMATIC_API_KEY` | Studio → Settings → API Keys |
 | `RUBRIC_CHECK_FLOW_ID` | Studio → `rubric-check` flow → Details → Flow ID |
+| `RUBRIC_READ_FLOW_ID` | Optional. Studio → `rubric-read` flow → Details → Flow ID. Shows the **Let the AI read it** button |
 | `CHECKS_PER_10_MIN` | Optional. Checks one visitor can run every 10 minutes (default 5) |
 | `CHECKS_PER_DAY` | Optional. Checks everyone together can run per day (default 80) |
 
@@ -142,22 +164,27 @@ These are short drafts I wrote myself, scored on one run, so read this as a sani
 
 ```
 kits/rubric-evidence-checker/
-├── lamatic.config.ts          # kit metadata and the rubric-check step
+├── lamatic.config.ts          # kit metadata and the two flow steps
 ├── agent.md                   # agent identity and capabilities
 ├── constitutions/default.md   # academic integrity, accuracy and safety rules
 ├── flows/rubric-check.ts      # API Request → Generate JSON → Code → API Response
-├── prompts/                   # system and user prompts for the LLM node
+├── flows/rubric-read.ts       # optional: lists the criteria in a messy paste
+├── prompts/                   # system and user prompts for the LLM nodes
 ├── scripts/                   # the Code step, generated from apps/lib/verify.ts
-├── model-configs/             # model settings for the LLM node
+├── model-configs/             # model settings for the LLM nodes
 ├── assets/screenshot.png
 └── apps/                      # Next.js app
     ├── actions/orchestrate.ts # validate → call the flow → verify
     ├── lib/rubric.ts          # rubric parsing and input limits
+    ├── lib/read-rubric.ts     # checks the rows the AI read against the pasted text
+    ├── lib/doubts.ts          # warns when a list looks wrong
+    ├── lib/outside.ts         # points no draft can show, like "submitted on time"
     ├── lib/verify.ts          # quote verification and coverage
     ├── lib/pull.ts            # "Pull this line": remove the sentences and compare the two checks
     ├── lib/sentences.ts       # finds the whole sentence behind a quote
     ├── lib/saved-run.ts       # the saved real answer for the example
     ├── lib/priorities.ts      # turns the model's priorities into clear actions
+    ├── lib/retry.ts           # tries again when the AI is busy
     ├── lib/rate-limit.ts      # per-visitor and daily limits on checks
     ├── scripts/               # builds the flow's Code step
     ├── evals/                 # 16 drafts with known answers, run with npm run eval

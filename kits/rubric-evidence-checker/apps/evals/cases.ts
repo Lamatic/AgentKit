@@ -1,5 +1,5 @@
 /**
- * Thirteen short drafts with answers I decided before running anything. Drafts 6 to 10 are traps:
+ * Thirteen short made-up drafts, with the right answers decided before running anything. Drafts 6 to 10 are traps:
  * promises, denials, evidence without the rubric's words, another language, and a messy PDF paste.
  *
  * The last three were added after the first ten had run, because no pull had come back as "holds".

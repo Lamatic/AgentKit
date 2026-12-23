@@ -8,6 +8,8 @@ export default {
   tags: ["education", "students", "writing", "feedback", "rubric"],
   steps: [
     { id: "rubric-check", type: "mandatory" as const, envKey: "RUBRIC_CHECK_FLOW_ID" },
+    // without it the app works the same, only the "Let the AI read it" button is gone
+    { id: "rubric-read", type: "optional" as const, envKey: "RUBRIC_READ_FLOW_ID" },
   ],
   links: {
     demo: "https://rubric-evidence-checker.vercel.app",

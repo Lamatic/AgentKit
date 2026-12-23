@@ -1,10 +1,12 @@
 "use server";
 
-import { executeFlow, FLOW_ENV_KEY, missingSetting, unwrap, UserFacingError } from "@/lib/lamatic-client";
+import { BusyError, executeFlow, FLOW_ENV_KEY, missingSetting, READER_ENV_KEY, unwrap, UserFacingError } from "@/lib/lamatic-client";
 import { briefWithCount, countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckedResult, type CheckReport } from "@/lib/verify";
 import { onOriginal, removeLine } from "@/lib/pull";
+import { isOutside } from "@/lib/outside";
+import { checkRows, type ReadRubric } from "@/lib/read-rubric";
 import type { Range } from "@/lib/sentences";
 import { SAVED_ON, savedAnswer } from "@/lib/saved-run";
 import { clientKey, createRateLimiter, envLimit } from "@/lib/rate-limit";
@@ -27,7 +29,8 @@ export type CheckInput = {
 export type CheckOutcome =
   | {
       ok: true;
-      criteria: Criterion[];
+      /** points no draft can show, like "submitted on time". They aren't checked or scored */
+      outside: Criterion[];
       report: CheckReport;
       summary: string;
       /** shown instead of the AI's summary when the checker overruled any of its verdicts */
@@ -37,7 +40,7 @@ export type CheckOutcome =
       /** set when this is the saved answer for the example, with the date it was saved */
       savedOn: string | null;
     }
-  | { ok: false; error: string };
+  | Failed;
 
 function validateDraft(draft: string): string | null {
   if (!draft.trim()) return "Paste your draft.";
@@ -50,8 +53,9 @@ function validateDraft(draft: string): string | null {
   return null;
 }
 
-type Ready = { ok: true; criteria: Criterion[]; brief: string; draft: string };
-type Failed = { ok: false; error: string };
+type Ready = { ok: true; criteria: Criterion[]; outside: Criterion[]; brief: string; draft: string };
+/** `busy` means the AI was over its limit, so the page tries again by itself. */
+type Failed = { ok: false; error: string; busy?: boolean };
 
 // validate inputs and parse the rubric (plain code, no LLM)
 function readInput(input: CheckInput): Ready | Failed {
@@ -66,29 +70,32 @@ function readInput(input: CheckInput): Ready | Failed {
   if (brief.length > LIMITS.maxBriefChars) {
     return { ok: false, error: `The assignment brief is too long (over ${LIMITS.maxBriefChars.toLocaleString("en-US")} characters).` };
   }
-  return { ok: true, criteria: parsed.criteria, brief, draft };
+  const outside = parsed.criteria.filter((c) => isOutside(c.criterion));
+  const criteria = parsed.criteria.filter((c) => !outside.includes(c));
+  if (criteria.length === 0) return { ok: false, error: "A draft can't show any of the points in this rubric, so there's nothing to check." };
+  return { ok: true, criteria, outside, brief, draft };
 }
 
-type Payload = { brief: string; criteria: string; draft: string };
 type Answer = { ok: true; raw: Record<string, unknown>; savedOn: string | null };
 
 /** One answer from the flow. If there isn't one, the built-in example falls back to its saved answer. */
 async function runFlow({ criteria, brief, draft }: Ready): Promise<Answer | Failed> {
   const payload = { brief: brief || "not provided", criteria: JSON.stringify(criteria), draft };
-  const live = await callFlow({ ...payload, brief: briefWithCount(payload.brief, draft) });
+  const live = await callFlow(FLOW_ENV_KEY, { ...payload, brief: briefWithCount(payload.brief, draft) }, "results");
   if (live.ok) return live;
   const saved = savedAnswer(payload);
   return saved ? { ok: true, raw: saved, savedOn: SAVED_ON } : live;
 }
 
-/** Calls the flow once. Every call goes through here, so every call counts against the limits. */
-async function callFlow(payload: Payload): Promise<Answer | Failed> {
+/** Calls a flow once. Every call goes through here, so every call counts against the limits. */
+async function callFlow(flowKey: string, payload: Record<string, string>, listField: string): Promise<Answer | Failed> {
   // checked before the limit, so a missing setting doesn't use up anyone's checks
-  const missing = missingSetting();
+  const missing = missingSetting(flowKey);
   if (missing) return { ok: false, error: `${missing} is not set in apps/.env.local.` };
 
   const h = await headers();
-  const limited = rateLimit(clientKey(h.get("x-forwarded-for"), h.get("x-real-ip")));
+  const visitor = clientKey(h.get("x-forwarded-for"), h.get("x-real-ip"));
+  const limited = rateLimit(visitor);
   if (!limited.allowed) {
     const minutes = Math.ceil(limited.retryAfterSeconds / 60);
     return {
@@ -100,12 +107,15 @@ async function callFlow(payload: Payload): Promise<Answer | Failed> {
   }
 
   try {
-    return { ok: true, raw: await executeFlow(process.env[FLOW_ENV_KEY]!, payload), savedOn: null };
+    return { ok: true, raw: await executeFlow(process.env[flowKey]!, payload, listField), savedOn: null };
   } catch (err) {
     // only messages written for students reach the browser, the rest stays in the server log
-    console.error("rubric-check failed:", err instanceof Error ? err.message.slice(0, 300) : "unknown error");
+    console.error(`${flowKey} failed:`, err instanceof Error ? err.message.slice(0, 300) : "unknown error");
+    const busy = err instanceof BusyError;
+    if (busy) rateLimit.giveBack(visitor);
     return {
       ok: false,
+      busy,
       error: err instanceof UserFacingError ? err.message : "Something went wrong on our side. Please try again.",
     };
   }
@@ -136,7 +146,7 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
 
   return {
     ok: true,
-    criteria,
+    outside: ready.outside,
     report,
     summary: overruled === 0 ? modelSummary : "",
     summaryNote: overruled === 0 ? null :
@@ -145,6 +155,22 @@ export async function checkDraft(input: CheckInput): Promise<CheckOutcome> {
     draftWords: countWords(draft),
     savedOn: answer.savedOn,
   };
+}
+
+export type ReadOutcome = ({ ok: true } & ReadRubric) | Failed;
+
+/** Lets the AI read a rubric the plain reader can't. Code then checks every row against the pasted text. */
+export async function readRubric(pasted: string): Promise<ReadOutcome> {
+  const text = typeof pasted === "string" ? pasted.trim() : "";
+  if (!text) return { ok: false, error: "Paste your rubric first." };
+  if (text.length > LIMITS.maxRubricChars) {
+    return { ok: false, error: `The rubric is too long (over ${LIMITS.maxRubricChars.toLocaleString("en-US")} characters).` };
+  }
+  const answer = await callFlow(READER_ENV_KEY, { rubric: text }, "criteria");
+  if (!answer.ok) return answer;
+  const read = checkRows(unwrap(answer.raw.criteria), text);
+  if (read.criteria.length === 0) return { ok: false, error: "The AI found no criteria in this text either. Type them in, one on each line." };
+  return { ok: true, ...read };
 }
 
 export type PullOutcome =

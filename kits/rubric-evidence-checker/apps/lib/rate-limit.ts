@@ -26,7 +26,7 @@ export function createRateLimiter(opts: RateLimitOptions) {
   let day = -1;
   let dayCount = 0;
 
-  return function consume(key: string, now: number = Date.now()): RateLimitResult {
+  function consume(key: string, now: number = Date.now()): RateLimitResult {
     const today = Math.floor(now / DAY_MS);
     if (today !== day) {
       day = today;
@@ -52,7 +52,15 @@ export function createRateLimiter(opts: RateLimitOptions) {
     clients.set(key, entry);
     dayCount += 1;
     return { allowed: true };
-  };
+  }
+
+  /** A check the AI was too busy to answer doesn't count for the visitor. It still used one of the day's requests. */
+  function giveBack(key: string) {
+    const entry = clients.get(key);
+    if (entry && entry.count > 0) entry.count -= 1;
+  }
+
+  return Object.assign(consume, { giveBack });
 }
 
 /** The visitor's address as the host reports it, first hop of x-forwarded-for. */

@@ -16,7 +16,7 @@ async function callFlow(payload: Record<string, string>): Promise<Record<string,
   for (let attempt = 1; ; attempt++) {
     await wait(4);
     try {
-      return await executeFlow(flowId!, payload);
+      return await executeFlow(flowId!, payload, "results");
     } catch (err) {
       if (attempt === 3) throw err;
       console.log(`  call failed, trying again in ${attempt * 30} seconds`);

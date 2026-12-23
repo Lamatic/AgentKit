@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { pullLine, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
+import { withRetry } from "@/lib/retry";
 import { judgePull, wasPulled, type PullVerdict } from "@/lib/pull";
 import { sentenceRanges, type Range } from "@/lib/sentences";
 import { awardedMarks, STATUS, STATUS_ORDER } from "@/lib/status";
@@ -80,10 +81,12 @@ type CriterionProps = {
   /** some line is being pulled, so no other one can start */
   busy: boolean;
   error: string | null;
+  /** the AI was busy, so the pull starts again in this many seconds */
+  waiting: number | null;
   onPull: () => void;
 };
 
-function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }: CriterionProps) {
+function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, waiting, onPull }: CriterionProps) {
   const s = STATUS[r.status];
   const got = awardedMarks(r);
   const answer = useRef<HTMLDivElement>(null);
@@ -156,6 +159,7 @@ function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }:
           </button>
         )}
         <div ref={answer} tabIndex={-1} aria-live="polite" className="outline-none">
+          {pulling && waiting !== null && <p className="mt-2 text-sm text-ink-soft">The AI is busy. Trying again by itself in {waiting} seconds.</p>}
           {error && <p className="mt-2 text-sm text-red-pen">{error}</p>}
           {pull && <PullResult before={r} pull={pull} draft={draft} />}
         </div>
@@ -186,6 +190,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
   const [pulls, setPulls] = useState<Record<string, Pull>>({});
   const [target, setTarget] = useState<string | null>(null);
   const [pullError, setPullError] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<number | null>(null);
   const [pulling, startPull] = useTransition();
 
   function pull(r: CheckedResult) {
@@ -193,7 +198,7 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
     setPullError(null);
     startPull(async () => {
       try {
-        const res = await pullLine({ ...input, quote: r.quote });
+        const res = await withRetry(() => pullLine({ ...input, quote: r.quote }), setWaiting);
         if (!res.ok) {
           setPullError(res.error);
           return;
@@ -304,10 +309,26 @@ export function Results({ outcome, input }: { outcome: Success; input: CheckInpu
               pulling={pulling && target === r.id}
               busy={pulling}
               error={target === r.id ? pullError : null}
+              waiting={waiting}
               onPull={() => pull(r)}
             />
           ))}
         </ol>
+
+        {outcome.outside.length > 0 && (
+          <div className="border-t border-line pt-5 text-[15px] leading-relaxed">
+            <h3 className="font-medium">Check these yourself</h3>
+            <p className="text-ink-soft">A draft can&apos;t show them, so they weren&apos;t checked and aren&apos;t in the score.</p>
+            <ul className="mt-2 list-disc pl-5">
+              {outcome.outside.map((c) => (
+                <li key={c.id}>
+                  {c.criterion}
+                  {c.marks !== null && ` (${c.marks} marks)`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {report.issues.length > 0 && (
           <details className="mt-4 border-t border-line pt-4 text-sm text-ink-soft">

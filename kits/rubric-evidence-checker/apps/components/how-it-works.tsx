@@ -26,7 +26,7 @@ export function HowItWorks() {
         <div className="flex gap-3">
           <PenMark status="partial" />
           <p className="min-w-0 leading-relaxed">
-            <span className="font-medium">Partial, 10 of 20 marks.</span> There&apos;s an aim, but no plan. Name one thing
+            <span className="font-medium">Partial, so it counts as half.</span> There&apos;s an aim, but no plan. Name one thing
             you&apos;ll do and when.
           </p>
         </div>
