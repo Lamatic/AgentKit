@@ -1,7 +1,7 @@
 "use server";
 
 import { executeFlow, FLOW_ENV_KEY, missingSetting, unwrap, UserFacingError } from "@/lib/lamatic-client";
-import { countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
+import { briefWithCount, countWords, LIMITS, parseRubric, type Criterion } from "@/lib/rubric";
 import { buildPriorities } from "@/lib/priorities";
 import { checkResults, type CheckedResult, type CheckReport } from "@/lib/verify";
 import { onOriginal, removeLine } from "@/lib/pull";
@@ -75,7 +75,7 @@ type Answer = { ok: true; raw: Record<string, unknown>; savedOn: string | null }
 /** One answer from the flow. If there isn't one, the built-in example falls back to its saved answer. */
 async function runFlow({ criteria, brief, draft }: Ready): Promise<Answer | Failed> {
   const payload = { brief: brief || "not provided", criteria: JSON.stringify(criteria), draft };
-  const live = await callFlow(payload);
+  const live = await callFlow({ ...payload, brief: briefWithCount(payload.brief, draft) });
   if (live.ok) return live;
   const saved = savedAnswer(payload);
   return saved ? { ok: true, raw: saved, savedOn: SAVED_ON } : live;
