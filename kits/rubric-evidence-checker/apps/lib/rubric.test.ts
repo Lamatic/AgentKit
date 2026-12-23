@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRubric, countWords, LIMITS } from "./rubric.ts";
+import { briefWithCount, parseRubric, countWords, LIMITS } from "./rubric.ts";
 
 function ok(raw: string) {
   const r = parseRubric(raw);
@@ -118,4 +118,69 @@ Total (30 marks)`);
   for (const real of ["Total cost is worked out correctly", "Total energy calculation (10 marks)", "Marking criteria are explained", "Criteria for success are listed (5 marks)"]) {
     assert.equal(ok(real).length, 1, real);
   }
+});
+
+const read = (raw: string) => ok(raw).map((x) => [x.criterion, x.marks]);
+
+test("reads marks the way real rubrics write them", () => {
+  const styles: [string, string, number][] = [
+    ["Introduction /10", "Introduction", 10],
+    ["Introduction: 10", "Introduction", 10],
+    ["Introduction (out of 10)", "Introduction", 10],
+    ["Introduction (max 10 marks)", "Introduction", 10],
+    ["Introduction (25% of grade)", "Introduction", 25],
+    ["Introduction 5-10 marks", "Introduction", 10],
+    ["Conclusión (2 puntos)", "Conclusión", 2],
+    ["Analysis: 7,5 puntos", "Analysis", 7.5],
+    ["Responded to feedback\tup to 6", "Responded to feedback", 6],
+  ];
+  for (const [line, text, marks] of styles) assert.deepEqual(read(line), [[text, marks]], line);
+  assert.deepEqual(read("Method 20 points\nResults 30 points"), [["Method", 20], ["Results", 30]]);
+});
+
+test("a number that belongs to the sentence stays in it", () => {
+  for (const line of [
+    "Explains why sales fell by 20%",
+    "Stays within the word limit, plus or minus 10%",
+    "Compare 3 out of 4",
+    "Minimum sources: 3",
+    "Explains the ratio 2:1",
+    "Covers the years 1990-2000",
+  ]) assert.deepEqual(read(line), [[line, null]]);
+  assert.deepEqual(read("Word count within 10% (5 marks)"), [["Word count within 10%", 5]]);
+});
+
+test("marks on the line under a criterion belong to it", () => {
+  assert.deepEqual(read("Writing Exercise Rubric\nArgument\n25 pts\nEvidence\n35 pts\nTotal Points: 60 out of 60"), [["Argument", 25], ["Evidence", 35]]);
+});
+
+test("a table gives one criterion per row, with what the best level looks like", () => {
+  const points = "Category\tExcellent\tPoor\tPoints\nFeatures\tDefines three levels\tUnclear\t5\nTimeline\tHas dates\tNo dates\t3\nTotal\t\t\t8";
+  assert.deepEqual(read(points), [["Features: Defines three levels", 5], ["Timeline: Has dates", 3]]);
+  const header = "\t0 to 16 points\t17 to 25 points\nContent\tMany problems\tNo problems";
+  assert.deepEqual(read(header), [["Content: No problems", 25]]);
+});
+
+test("bullets under a criterion with marks explain it, and subtotals aren't counted twice", () => {
+  assert.deepEqual(read("Code (40 points)\n- Complete\n- Readable\nReport (20 points)\n- Clear"), [["Code: Complete; Readable", 40], ["Report: Clear", 20]]);
+  // one marked title over a plain list isn't enough to fold the list away
+  assert.equal(ok("Essay (100 marks)\n- Clear introduction\n- Three sources").length, 3);
+  const nested = "Progress (5 pts)\nChanges (2 pts)\nResults (3 pts)\nFinal (10 pts)\nReport (5 pts)\nCode (5 pts)";
+  assert.deepEqual(read(nested), [["Progress: Changes", 2], ["Progress: Results", 3], ["Final: Report", 5], ["Final: Code", 5]]);
+  // 30 = 10 + 20 by chance, in a rubric that adds up on its own
+  assert.equal(ok("A plan (30)\nA method (10)\nA result (20)\nA summary (40)").length, 4);
+});
+
+test("grade bands aren't criteria", () => {
+  assert.equal(parseRubric("90 - 100% Distinction\n80 - 89% Merit").ok, false);
+});
+
+test("odd input doesn't slow the parser down", () => {
+  const start = performance.now();
+  for (const s of [" ".repeat(9000) + "x", "a\t".repeat(4900), "(1 ".repeat(3300), "5 - ".repeat(2400), ": ".repeat(4900) + "z", "1".repeat(9999)]) parseRubric(s);
+  assert.ok(performance.now() - start < 1000);
+});
+
+test("the AI gets the real word count", () => {
+  assert.equal(briefWithCount("Write an essay.", "one two three"), "Write an essay.\n\nLength of the draft, counted by the app: 3 words.");
 });

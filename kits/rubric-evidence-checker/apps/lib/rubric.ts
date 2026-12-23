@@ -1,6 +1,8 @@
 /**
  * Parses whatever rubric the student pastes into a list of criteria (before the LLM sees it).
- * Works with bullets, numbering and marks like "(10 marks)", "[10]", "10 pts", "20%", "- 10 points" or "| 10".
+ * Works with bullets, numbering and marks like "(10 marks)", "[10]", "10 pts", "20%", "/10", "Method: 10" or
+ * "out of 10", and with tables pasted from Word, Canvas or a web page (one row per criterion).
+ * It can't read every layout, so the form shows what it understood before anything is sent.
  */
 
 export type Criterion = {
@@ -20,49 +22,202 @@ export const LIMITS = {
 
 // list markers at the start of a line: "-", "*", "•", "1.", "1)", "(1)", "a.", "a)", "(a)", "C1:", "C1 -".
 const LIST_MARKER =
-  /^(?:[-*•▪◦·]+|\(?\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z][.)]|\([a-zA-Z]\)|[Cc]\d{1,3}\s*[:.)-])\s+/;
+  /^(?:([-–*•▪●◦·]+)|\(?\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z][.)]|\([a-zA-Z]\)|[Cc]\d{1,3}\s*[:.)-])\s+/;
 
-// marks with a unit, in brackets anywhere: "(10 marks)", "[5 points]", "(20%)"
-const MARKS_BRACKETED = /[([]\s*(\d{1,3}(?:\.\d+)?)\s*(?:marks?|pts?\.?|points?|%)\s*[)\]]/i;
-// or at the end of the line: "10 marks", "10 pts", "20%"
-const MARKS_AT_END = /(?:^|\s)(\d{1,3}(?:\.\d+)?)\s*(?:marks?|pts?|%)\.?\s*$/i;
+const NUMBER = String.raw`(\d{1,3}(?:[.,]\d{1,2})?)(?![\d.,]*\d)`;
+const UNIT = "(?:marks?|pts?|points?|puntos?|pontos?|punkte?|%)";
+// the lower end of "5-10 marks". The higher one is what the criterion is worth
+const FROM = String.raw`(?:\d{1,3}\s*[-–]\s*)?`;
+
+// marks with a unit, in brackets anywhere: "(10 marks)", "[5 points]", "(20%)", "(max 10 marks)", "(25% of grade)"
+const MARKS_BRACKETED = new RegExp(
+  String.raw`[([]\s*(?:(?:up to|max\.?|maximum|worth)\s+)?${FROM}${NUMBER}\s*${UNIT}\.?(?:\s+(?:of|each|total|max)\b[^)\]]{0,30})?\s*[)\]]`, "i");
+// "/10" or "out of 10" at the end, with or without brackets. "3 out of 4" is a count, not marks
+const MARKS_OUT_OF = new RegExp(String.raw`(?:^|[\s:([])(?:\/\s*|(?<!\d\s{0,3})out of\s+)${NUMBER}\s*${UNIT}?\s*[)\]]?\s*$`, "i");
+// or at the end of the line: "10 marks", "10 pts", "20%", "up to 6 marks"
+const MARKS_AT_END = new RegExp(String.raw`(?:^|[\s:])(?:up to\s+)?${FROM}${NUMBER}\s*(?:marks?|pts?|puntos?|pontos?|punkte?|%)\.?\s*$`, "i");
 // "points" at the end only counts after a separator ("- 10 points", "| 10 points"), because
 // "Discuss at least 3 points" is part of the criterion, not its marks
-const POINTS_AT_END = /(?:\s[-–—|:]|\t)\s*(\d{1,3}(?:\.\d+)?)\s*points?\.?\s*$/i;
+const POINTS_AT_END = new RegExp(String.raw`(?:\s[-–—|:]|[:\t])\s*${NUMBER}\s*points?\.?\s*$`, "i");
+// or when most lines end that way ("Method 20 points"), which can't be a coincidence
+const POINTS_LOOSE = new RegExp(String.raw`(?:^|\s)${NUMBER}\s*points?\.?\s*$`, "i");
 
-// just a number at the end of the line: "[10]", "(10)", "- 10", "| 10"
-const MARKS_TRAILING_NUMBER = /(?:[([]\s*(\d{1,3}(?:\.\d+)?)\s*[)\]]|(?:\s[-–—|:]|\t)\s*(\d{1,3}(?:\.\d+)?))\s*$/;
+// just a number at the end of the line: "[10]", "(10)", "- 10", "| 10", "Method: 10"
+const MARKS_TRAILING_NUMBER = new RegExp(String.raw`(?:[([]\s*${NUMBER}\s*[)\]]|(?:\s[-–—|]|(?<=[\p{L})\s]):|\t)\s*(?:up to\s+)?${NUMBER})\s*$`, "iu");
 
-const TRAILING_SEPARATORS = /[\s\-–—|:,;]+$/;
+// "fell by 20%", "at least 3 points", "within 10%": the number belongs to the sentence
+const PART_OF_SENTENCE = /\b(?:by|to|of|than|at|about|around|over|under|nearly|almost|only|within|from|least|most|minus|plus|or)\s*$/i;
+
+// "Minimum sources: 3" asks for something, it isn't worth 3 marks
+const ASKS_FOR_A_NUMBER = /\b(?:min(?:imum)?|max(?:imum)?|number of|word count)\b[^:]*:?\s*$/i;
+
+// a whole line or table cell that is only marks: "25 pts", "/10", "(10 marks)". A bare number only counts in a table
+const ONLY_MARKS = new RegExp(String.raw`^[([]?\s*(?:up to\s+)?(?:(?:\/|out of)\s*${NUMBER}\s*${UNIT}?|${NUMBER}\s*${UNIT})\.?\s*[)\]]?$`, "i");
+const ONLY_NUMBER = new RegExp(String.raw`^(?:up to\s+)?${NUMBER}$`, "i");
+
+const TRAILING_SEPARATORS = /[\s\-–—|:,;.]+$/;
 
 // a title or table header on its own line: "Rubric", "Marking criteria", "Criterion | Marks"
 const TITLE =
-  /^(?:(?:(?:assessment|marking|grading|assignment)\s+)?(?:rubric|criteria|criterion|scheme)|marks?|points?|weight(?:ing|age)?|max(?:imum)?(?:\s+marks?)?|[\s|:])+$/i;
-// "Total", "Total (30 marks)", "Total marks: 30", "Total | 30". It adds up the others, it isn't one
-const TOTAL = /^(?:grand\s+|overall\s+)?total(?:\s+(?:marks?|points?|score))?[\s:=|(\[–—-]*\d*(?:\.\d+)?\s*(?:\/\s*\d+)?\s*(?:marks?|pts?\.?|points?|%)?[\s)\]]*$/i;
+  /^(?:(?:(?:assessment|marking|grading|assignment)\s+)?(?:rubric|criteria|criterion|scheme)|category|component|ratings?|comments?|marks?|pts|points?|weight(?:ing|age)?|max(?:imum)?(?:\s+marks?)?|[\s|:])+$/i;
+const ENDS_LIKE_A_TITLE = /\b(?:rubric|(?:marking|mark|grading) (?:scheme|criteria|grid))\s*:?$/i;
+// "Total", "Total (30 marks)", "Total Points: 100 out of 100". It adds up the others, it isn't one
+const TOTAL_START = /^(?:(?:grand|overall)\s+|sub-?)?(?:total|overall)\b/i;
+const TOTAL_WORDS = new Set("marks mark points point pts score out of possible available weight weighting grade de sur puntos pontos punkte".split(" "));
+// "90-100% Distinction" is a grade band, not a criterion
+const GRADE_BAND = new RegExp(String.raw`^\d{1,3}(?:\.\d+)?\s*[-–]\s*\d{1,3}(?:\.\d+)?\s*${UNIT}(?!\p{L})`, "iu");
+const TOP_LEVEL = /\b(?:excellent|exemplary|outstanding|distinction|advanced|exceeds|mastery|full marks)\b/i;
 
-function isHeading(line: string): boolean {
-  if (line.length > 40) return false;
-  // "Rubric:", "Section A:"
-  return (line.endsWith(":") && !/\d/.test(line)) || TITLE.test(line) || TOTAL.test(line);
+function isTotal(line: string): boolean {
+  if (line.length > 60 || !TOTAL_START.test(line)) return false;
+  const rest = line.replace(TOTAL_START, "").toLowerCase().match(/\p{L}+/gu) ?? [];
+  // "Total" on its own is a total, "Overall" on its own might be a real criterion
+  return rest.every((w) => TOTAL_WORDS.has(w)) && (/total/i.test(line) || /\d/.test(line));
 }
 
-function extractMarks(line: string): { text: string; marks: number | null } {
-  const withUnit = line.match(MARKS_BRACKETED) ?? line.match(MARKS_AT_END) ?? line.match(POINTS_AT_END);
-  if (withUnit && withUnit.index !== undefined) {
-    const text = (line.slice(0, withUnit.index) + " " + line.slice(withUnit.index + withUnit[0].length))
-      .replace(/\s+/g, " ")
-      .replace(TRAILING_SEPARATORS, "")
-      .trim();
-    return { text, marks: Number(withUnit[1]) };
+function isHeading(line: string): boolean {
+  if (isTotal(line)) return true;
+  if (line.length > 40) return false;
+  // "Rubric:", "Section A:"
+  return (line.endsWith(":") && !/\d/.test(line)) || TITLE.test(line);
+}
+
+const toNumber = (...found: (string | undefined)[]) => Number(found.find((f) => f !== undefined)!.replace(",", "."));
+const tidy = (text: string) => text.replace(/\s+/g, " ").replace(TRAILING_SEPARATORS, "").trim();
+
+function extractMarks(line: string, pointsAreMarks: boolean): { text: string; marks: number | null } {
+  const bracketed = line.match(MARKS_BRACKETED);
+  if (bracketed) {
+    const at = bracketed.index!;
+    return { text: tidy(`${line.slice(0, at)} ${line.slice(at + bracketed[0].length)}`), marks: toNumber(bracketed[1]) };
   }
-  const trailing = line.match(MARKS_TRAILING_NUMBER);
-  if (trailing && trailing.index !== undefined) {
-    const text = line.slice(0, trailing.index).replace(TRAILING_SEPARATORS, "").trim();
+  for (const pattern of [MARKS_OUT_OF, MARKS_AT_END, POINTS_AT_END, ...(pointsAreMarks ? [POINTS_LOOSE] : []), MARKS_TRAILING_NUMBER]) {
+    const m = line.match(pattern);
+    if (!m) continue;
+    const before = line.slice(0, m.index);
+    const text = tidy(before);
+    if (pattern === MARKS_TRAILING_NUMBER && ASKS_FOR_A_NUMBER.test(before)) continue;
     // only count it as marks if there's still a criterion left after removing it
-    if (text.length >= 3) return { text, marks: Number(trailing[1] ?? trailing[2]) };
+    if (text.length >= 3 && !PART_OF_SENTENCE.test(before)) return { text, marks: toNumber(...m.slice(1)) };
   }
-  return { text: line.replace(TRAILING_SEPARATORS, "").trim(), marks: null };
+  return { text: tidy(line), marks: null };
+}
+
+type Header = { best: number | null; marks: number | null };
+
+/** The top row of a table: which column describes the best work, and what it's worth if it says so. */
+function readHeader(cells: string[]): Header {
+  let best: number | null = null;
+  let marks: number | null = null;
+  cells.forEach((cell, i) => {
+    const numbers = i > 0 ? (cell.match(/\d{1,3}(?:\.\d+)?/g) ?? []).map(Number) : [];
+    const top = numbers.length > 0 ? Math.max(...numbers) : 0;
+    if (top > (marks ?? 0)) [marks, best] = [top, i];
+  });
+  if (best === null) {
+    const named = cells.findIndex((cell, i) => i > 0 && TOP_LEVEL.test(cell));
+    best = named > 0 ? named : null;
+  }
+  return { best, marks };
+}
+
+function readRow(cells: string[], header: Header | null, pointsAreMarks: boolean): { text: string; marks: number | null } {
+  const name = extractMarks(cells[0], pointsAreMarks);
+  const last = cells.findLast((c) => c !== "") ?? "";
+  const worth = last === cells[0] ? null : (last.match(ONLY_MARKS) ?? last.match(ONLY_NUMBER));
+  const marks = name.marks ?? (worth ? toNumber(...worth.slice(1)) : (header?.marks ?? null));
+  // the best level says what full marks look like, which the AI needs more than the name alone
+  const best = header?.best ? (cells[header.best] ?? "").replace(GRADE_BAND, "").replace(/^[\s:]+/, "") : "";
+  return { text: best && !ONLY_NUMBER.test(best) ? `${name.text}: ${best}` : name.text, marks };
+}
+
+const clip = (text: string) =>
+  text.length <= LIMITS.maxCriterionChars ? text : text.slice(0, LIMITS.maxCriterionChars - 1).replace(/\s+\S*$/, "") + "…";
+
+type Item = { text: string; marks: number | null; bullet: boolean };
+
+function readItems(raw: string): Item[] {
+  const lines = raw
+    .split(/\r?\n/)
+    // the outer pipes of a pasted table row, and the "|---|---|" under its header
+    .map((l) => (l.includes("\t") ? l.trimEnd() : l.trim()).replace(/^\s*\|\s*|\s*\|\s*$/g, ""))
+    .filter((l) => l.trim() && !/^[\s|:-]+$/.test(l));
+  const ends = lines.filter((l) => POINTS_LOOSE.test(l) && !PART_OF_SENTENCE.test(l.replace(POINTS_LOOSE, ""))).length;
+  const pointsAreMarks = ends >= 2 && ends >= lines.length / 2;
+
+  const items: Item[] = [];
+  let header: Header | null = null;
+  let lastLineWasItem = false;
+  lines.forEach((rawLine, i) => {
+    const cells = rawLine.split(/\t|\|/).map((c) => c.trim());
+    const line = rawLine.trim().replace(LIST_MARKER, "").trim();
+    const bullet = !!rawLine.trim().match(LIST_MARKER)?.[1];
+    const wasItem = lastLineWasItem;
+    lastLineWasItem = false;
+
+    const only = line.match(ONLY_MARKS);
+    if (only) {
+      // Canvas puts the marks on the line under the criterion
+      if (wasItem && items[items.length - 1].marks === null) items[items.length - 1].marks = toNumber(...only.slice(1));
+      return;
+    }
+    if (cells.length >= 3) {
+      if (cells[0] === "" || TITLE.test(cells[0])) {
+        if (items.length === 0) header = readHeader(cells);
+        return;
+      }
+      cells[0] = cells[0].replace(LIST_MARKER, "").trim();
+      if (!isTotal(cells[0])) items.push({ ...readRow(cells, header, pointsAreMarks), bullet: false });
+      return;
+    }
+    if (isHeading(line) || GRADE_BAND.test(line)) return;
+    if (i === 0 && lines.length > 1 && line.length <= 60 && ENDS_LIKE_A_TITLE.test(line)) return;
+    items.push({ ...extractMarks(line, pointsAreMarks), bullet });
+    lastLineWasItem = true;
+  });
+  return items;
+}
+
+/**
+ * "Report (10)" followed by "Method (4)" and "Results (6)": the first line only adds up the others, so
+ * counting it too would count those marks twice. One such sum can be chance, so it takes two of them,
+ * and a rubric that already adds up to 100 is left alone.
+ */
+function dropSubtotals(items: Item[]): Item[] {
+  if (items.reduce((sum, i) => sum + (i.marks ?? 0), 0) === 100) return items;
+  const out: Item[] = [];
+  let subtotals = 0;
+  for (let i = 0; i < items.length; i++) {
+    const { text, marks } = items[i];
+    let sum = 0;
+    let end = i + 1;
+    while (marks !== null && sum < marks && items[end]?.marks) sum += items[end++].marks!;
+    if (marks === null || sum !== marks || end - i < 3) {
+      out.push(items[i]);
+      continue;
+    }
+    subtotals++;
+    out.push(...items.slice(i + 1, end).map((part) => ({ ...part, text: `${text}: ${part.text}` })));
+    i = end - 1;
+  }
+  return subtotals >= 2 ? out : items;
+}
+
+/** "Code quality (20 points)" with plain bullets under it: the bullets explain that criterion, they aren't new ones. */
+function foldDetails(items: Item[]): Item[] {
+  const isParent = (i: Item) => !i.bullet && i.marks !== null;
+  if (items.filter(isParent).length < 2) return items;
+  const out: Item[] = [];
+  let parent: Item | null = null;
+  for (const item of items) {
+    if (parent && item.bullet && item.marks === null) {
+      parent.text += `${parent.text.includes(": ") ? ";" : ":"} ${item.text}`;
+      continue;
+    }
+    parent = isParent(item) ? { ...item } : null;
+    out.push(parent ?? item);
+  }
+  return out.map((i) => (i.text.length > LIMITS.maxCriterionChars && isParent(i) ? { ...i, text: clip(i.text) } : i));
 }
 
 export type ParseResult = { ok: true; criteria: Criterion[] } | { ok: false; error: string };
@@ -78,13 +233,7 @@ export function parseRubric(raw: string): ParseResult {
   const criteria: Criterion[] = [];
   const seen = new Map<string, number | null>();
 
-  for (const rawLine of raw.split(/\r?\n/)) {
-    // the outer pipes of a pasted table row, and the "|---|---|" under its header
-    let line = rawLine.trim().replace(/^\|\s*|\s*\|$/g, "");
-    if (!line || /^[\s|:-]+$/.test(line)) continue;
-    line = line.replace(LIST_MARKER, "").trim();
-    if (isHeading(line)) continue;
-    const { text, marks } = extractMarks(line);
+  for (const { text, marks } of dropSubtotals(foldDetails(readItems(raw)))) {
     if (text.length < 3) continue;
 
     const key = text.toLowerCase();
@@ -120,4 +269,9 @@ export function parseRubric(raw: string): ParseResult {
 export function countWords(text: string): number {
   const words = text.trim().match(/\S+/g);
   return words ? words.length : 0;
+}
+
+/** The AI can't count words, so the app does it and sends the number along with the brief. */
+export function briefWithCount(brief: string, draft: string): string {
+  return `${brief}\n\nLength of the draft, counted by the app: ${countWords(draft)} words.`;
 }
