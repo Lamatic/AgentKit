@@ -1,4 +1,4 @@
-# Product Recall Matcher — Agent Definition
+# Product Recall Matcher: Agent Definition
 
 ## Identity
 
