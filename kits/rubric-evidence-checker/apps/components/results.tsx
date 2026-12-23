@@ -89,7 +89,7 @@ function Criterion({ r, draft, sharedWith, pull, pulling, busy, error, onPull }:
   return (
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 border-t border-line py-5 first:border-t-0">
       <PenMark status={r.status} className="mt-0.5" />
-      <div>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <div className="flex items-start justify-between gap-4">
           <p className="font-medium leading-snug">
             <span className="mr-2 text-ink-soft">{r.id}</span>

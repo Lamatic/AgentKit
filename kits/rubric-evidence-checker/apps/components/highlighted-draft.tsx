@@ -58,12 +58,12 @@ export function HighlightedDraft({ draft, results, pulled }: { draft: string; re
         title={`Evidence for ${s.ids.join(", ")}`}
       >
         {struck(draft, s.start, s.end, pulled)}
-        <sup className="ml-1 font-sans text-[11px] font-semibold not-italic text-tag">{s.ids.join(", ")}</sup>
+        <sup className="ml-1 select-none font-sans text-[11px] font-semibold not-italic text-tag">{s.ids.join(", ")}</sup>
       </mark>,
     );
     cursor = s.end;
   });
   if (cursor < draft.length) parts.push(<Fragment key="rest">{struck(draft, cursor, draft.length, pulled)}</Fragment>);
 
-  return <div className="ruled whitespace-pre-wrap font-serif text-[1.125rem] text-ink">{parts}</div>;
+  return <div className="ruled whitespace-pre-wrap [overflow-wrap:anywhere] font-serif text-[1.125rem] text-ink">{parts}</div>;
 }

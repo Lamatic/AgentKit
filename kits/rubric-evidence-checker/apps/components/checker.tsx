@@ -1,27 +1,51 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
 import { checkDraft, type CheckInput, type CheckOutcome } from "@/actions/orchestrate";
 import { countWords, LIMITS } from "@/lib/rubric";
+import { RubricPreview } from "./rubric-preview";
 import { SAMPLE_BRIEF, SAMPLE_DRAFT, SAMPLE_RUBRIC } from "@/lib/sample";
 import { Results } from "./results";
 
 const box =
   "mt-2 block w-full rounded-md border border-line bg-paper px-3 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-ink-soft/70 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25";
 
+function TooLong({ length, max }: { length: number; max: number }) {
+  if (length <= max) return null;
+  const n = (x: number) => x.toLocaleString("en-US");
+  return (
+    <span className="mt-1 block text-sm text-red-pen">
+      {n(length)} characters is over the limit of {n(max)}. Nothing was cut, so shorten it or check one part at a time.
+    </span>
+  );
+}
+
 export function Checker() {
   const [rubric, setRubric] = useState("");
   const [brief, setBrief] = useState("");
   const [draft, setDraft] = useState("");
-  const [outcome, setOutcome] = useState<CheckOutcome | null>(null);
+  const [error, setError] = useState<string | null>(null);
   // what the results on screen were made from, since the form can be edited afterwards
-  const [checked, setChecked] = useState<{ input: CheckInput; run: number } | null>(null);
+  const [checked, setChecked] = useState<{ input: CheckInput; outcome: Extract<CheckOutcome, { ok: true }>; run: number } | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [pending, startTransition] = useTransition();
 
   // what "Try an example" replaced, so nobody loses the text they pasted
   const [replaced, setReplaced] = useState<CheckInput | null>(null);
 
   const words = countWords(draft);
+  const typedRubric = useDeferredValue(rubric);
+
+  const edited = checked !== null && (["rubric", "brief", "draft"] as const).some((k) => checked.input[k] !== { rubric, brief, draft }[k]);
+
+  // on a phone the results start below the screen, so without this it looks like nothing happened
+  const run = checked?.run;
+  useEffect(() => {
+    if (run === undefined) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  }, [run]);
 
   function loadSample() {
     const own = [rubric, brief, draft].some((s) => s.trim()) && draft !== SAMPLE_DRAFT;
@@ -29,7 +53,8 @@ export function Checker() {
     setRubric(SAMPLE_RUBRIC);
     setBrief(SAMPLE_BRIEF);
     setDraft(SAMPLE_DRAFT);
-    setOutcome(null);
+    setChecked(null);
+    setError(null);
   }
 
   function putBack() {
@@ -38,7 +63,8 @@ export function Checker() {
     setBrief(replaced.brief);
     setDraft(replaced.draft);
     setReplaced(null);
-    setOutcome(null);
+    setChecked(null);
+    setError(null);
   }
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -46,11 +72,12 @@ export function Checker() {
     const input = { rubric, brief, draft };
     startTransition(async () => {
       try {
-        const result = await checkDraft(input);
-        setChecked((c) => ({ input, run: (c?.run ?? 0) + 1 }));
-        setOutcome(result);
+        const outcome = await checkDraft(input);
+        // a failed check leaves the last results and their pulls on screen
+        setError(outcome.ok ? null : outcome.error);
+        if (outcome.ok) setChecked((c) => ({ input, outcome, run: (c?.run ?? 0) + 1 }));
       } catch {
-        setOutcome({ ok: false, error: "Couldn't reach the server. Check your connection and try again." });
+        setError("Couldn't reach the server. Check your connection and try again.");
       }
     });
   }
@@ -59,7 +86,7 @@ export function Checker() {
     <div className="space-y-14">
       <form onSubmit={submit}>
         <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <label className="block">
               <span className="font-medium">Rubric</span>
               <span className="block text-sm text-ink-soft">
@@ -69,11 +96,11 @@ export function Checker() {
                 className={`${box} h-56`}
                 value={rubric}
                 onChange={(e) => setRubric(e.target.value)}
-                maxLength={LIMITS.maxRubricChars}
                 placeholder={"1. Clear introduction (10 marks)\n2. Uses three academic sources (20 marks)\n3. ..."}
                 required
               />
             </label>
+            <RubricPreview rubric={typedRubric} />
             <label className="block">
               <span className="font-medium">
                 Assignment brief <span className="font-normal text-ink-soft">(optional)</span>
@@ -82,9 +109,9 @@ export function Checker() {
                 className={`${box} h-28`}
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
-                maxLength={LIMITS.maxBriefChars}
                 placeholder="The question or task you were set"
               />
+              <TooLong length={brief.length} max={LIMITS.maxBriefChars} />
             </label>
           </div>
 
@@ -97,10 +124,10 @@ export function Checker() {
               className="ruled mt-2 block h-[26rem] w-full resize-y rounded-md border border-line font-serif text-[1.125rem] text-ink placeholder:text-ink-soft/70 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              maxLength={LIMITS.maxDraftChars}
               placeholder="Paste your draft here"
               required
             />
+            <TooLong length={draft.length} max={LIMITS.maxDraftChars} />
           </label>
         </div>
 
@@ -135,14 +162,25 @@ export function Checker() {
         </div>
       </form>
 
-      <div aria-live="polite">
-        {outcome && !outcome.ok && (
-          <p role="alert" className="border-l-2 border-red-pen bg-paper px-4 py-3 text-red-pen">
-            {outcome.error}
-          </p>
-        )}
-        {outcome && outcome.ok && checked && <Results key={checked.run} outcome={outcome} input={checked.input} />}
+      <div role="status" className="sr-only">
+        {pending ? "Checking your draft. This can take up to a minute." : ""}
       </div>
+      {error && (
+        <p role="alert" className="border-l-2 border-red-pen bg-paper px-4 py-3 text-red-pen">
+          {error}
+          {checked && " The results below are from your last check."}
+        </p>
+      )}
+      {checked && (
+        <div ref={resultsRef} tabIndex={-1} aria-label="Results of the check" role="region" className="scroll-mt-6 space-y-6 outline-none">
+          {edited && !pending && (
+            <p role="status" className="border-l-2 border-line bg-paper px-4 py-3 text-[15px]">
+              You changed your text after this check. These results are for the earlier version.
+            </p>
+          )}
+          <Results key={checked.run} outcome={checked.outcome} input={checked.input} />
+        </div>
+      )}
     </div>
   );
 }
