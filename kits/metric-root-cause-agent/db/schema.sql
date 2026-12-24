@@ -1,5 +1,5 @@
--- WARNING: drops and recreates the demo tables.
-DROP TABLE IF EXISTS orders, products, regions;
+-- Use an empty database. This stops with an error if the tables already exist;
+-- in that case do not run seed.sql.
 
 CREATE TABLE regions (
   region_id   serial PRIMARY KEY,

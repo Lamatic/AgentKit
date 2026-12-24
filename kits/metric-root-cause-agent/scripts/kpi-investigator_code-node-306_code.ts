@@ -29,8 +29,9 @@ const disc = products
   }))
   .sort((a, b) => a.change - b.change)[0];
 
+const has = (key) => regions.some((r) => r[key] != null && r[key] !== "");
 let status = "drop";
-if (!before || !after) status = "no_data";
+if (!has("previous_rev") || !has("current_rev")) status = "no_data";
 else if (total >= 0) status = "no_drop";
 
 let cause = null;
@@ -46,4 +47,14 @@ const evidence = status === "no_data" ? [] : [
   ...(cause ? [cause] : []),
 ];
 
-output = { findings: { status, total: { before, after, change: total }, cause }, evidence };
+// Give the AI ready-formatted text so it only has to copy the figures.
+const fmt = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const text = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [
+  k,
+  typeof v !== "number" ? v
+    : k.startsWith("discount") ? `${Math.round(v * 100)}%`
+    : k === "percentOfDrop" ? `${v}%`
+    : fmt(v),
+]));
+
+output = { findings: { status, total: text({ before, after, change: total }), cause: text(cause) }, evidence };

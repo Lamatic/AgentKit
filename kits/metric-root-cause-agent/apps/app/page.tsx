@@ -63,7 +63,7 @@ export default function Home() {
   const [question, setQuestion] = useState("Why did revenue drop?");
   const [current, setCurrent] = useState("2026-03");
   const [previous, setPrevious] = useState("2026-02");
-  const [report, setReport] = useState<Report | null>(null);
+  const [report, setReport] = useState<(Report & { current: string; previous: string }) | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -77,7 +77,7 @@ export default function Home() {
       const result = await investigate(question, c, p);
       if (typeof result === "string") setMessage(result);
       else {
-        setReport(result);
+        setReport({ ...result, current: c, previous: p });
         setMessage("");
       }
     } catch {
@@ -109,11 +109,11 @@ export default function Home() {
           <Tiles evidence={report.evidence} />
           <section className="card">
             {report.sample && <p><strong>Sample mode:</strong> saved demo figures, not a live query.</p>}
-            <h2>Finding</h2>
+            <h2>Finding: {monthName(report.current)} compared with {monthName(report.previous)}</h2>
             <p className="answer">{report.answer}</p>
             {report.evidence.length > 0 && (
               <span className={report.unverified.length === 0 ? "badge ok" : "badge warn"}>
-                {report.unverified.length === 0 ? "✓ Figures match the data" : `Check these figures: ${report.unverified.join(", ")}`}
+                {report.unverified.length === 0 ? "✓ Each figure appears in the data" : `Check these figures: ${report.unverified.join(", ")}`}
               </span>
             )}
           </section>

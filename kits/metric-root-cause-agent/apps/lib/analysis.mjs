@@ -1,4 +1,4 @@
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+﻿const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function checkInput(question, current, previous) {
   if (!question.trim() || question.length > 300) return "Type a question of up to 300 characters.";
@@ -7,23 +7,45 @@ export function checkInput(question, current, previous) {
   return null;
 }
 
+// Turns 2.017.000 into 2,017,000. Percentages such as 35.000% are left alone.
+export function fixSeparators(text) {
+  return text.replace(/\b\d{1,3}(\.\d{3})+\b(?!\.?\d|\s*(%|percent))/g, (n) => n.replace(/\./g, ","));
+}
+
+const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
+const DATES = new RegExp(`\\b20\\d\\d-\\d\\d\\b|\\bin 20\\d\\d\\b|\\b(${MONTHS}),? 20\\d\\d\\b`, "g");
+
 // Returns the figures in the answer that match nothing in the evidence.
+// Percentages and amounts are compared separately.
 export function unverifiedNumbers(answer, evidence) {
-  const known = evidence
-    .flatMap((row) => Object.values(row))
-    .filter((v) => typeof v === "number")
-    .flatMap((v) => [Math.abs(v), Math.abs(v) * 100]);
-  const text = answer.replace(/\b20\d\d(-\d\d)?\b/g, "");
-  return (text.match(/\d[\d,]*(\.\d+)?/g) ?? []).filter((raw) => {
+  const amounts = [];
+  const percents = [];
+  for (const row of evidence) {
+    for (const key of ["before", "after", "change", "unitsBefore", "unitsAfter"]) {
+      if (typeof row[key] === "number") amounts.push(Math.abs(row[key]));
+    }
+    for (const key of ["discountBefore", "discountAfter"]) {
+      if (typeof row[key] === "number") percents.push(row[key] * 100);
+    }
+    if (typeof row.percentOfDrop === "number") percents.push(Math.abs(row.percentOfDrop));
+    if (row.before) percents.push(Math.abs(row.change / row.before) * 100);
+  }
+  const found = answer.replace(DATES, "").matchAll(/(\d[\d,]*(?:\.\d+)?)(\s*(?:%|percent))?/g);
+  return [...found].flatMap(([, raw, percent]) => {
     const x = Number(raw.replace(/,/g, ""));
-    if (x < 10) return false;
-    return !known.some((v) => Math.abs(v - x) <= 1 || Math.round(v / 1000) * 1000 === x);
+    const ok = percent
+      ? percents.some((v) => Math.abs(v - x) <= 0.5)
+      : amounts.some((v) => Math.abs(v - x) < 1 || (x >= 1000 && Math.round(v / 1000) * 1000 === x));
+    return ok ? [] : [raw.replace(/,$/, "") + (percent ? "%" : "")];
   });
 }
 
-// Months where revenue fell 5% or more against the month before.
+const monthIndex = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+
+// Months where revenue fell 5% or more against the calendar month before.
 export function findDrops(trend) {
   return trend.slice(1).flatMap((row, i) => {
+    if (monthIndex(row.month) - monthIndex(trend[i].month) !== 1) return [];
     const change = Number(row.revenue) / Number(trend[i].revenue) - 1;
     return change <= -0.05 ? [{ month: row.month, previous: trend[i].month, change }] : [];
   });
@@ -36,3 +58,4 @@ export function allowRequest(now = Date.now(), limit = 10, windowMs = 60_000) {
   hits.push(now);
   return true;
 }
+

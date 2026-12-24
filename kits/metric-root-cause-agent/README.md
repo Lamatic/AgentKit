@@ -18,7 +18,7 @@ ALTER ROLE lamatic_reader SET statement_timeout = '5s';
 ```
 
 Then run all of `db/schema.sql`, followed by all of `db/seed.sql`.
-**`schema.sql` drops and recreates the `orders`, `products` and `regions` tables.**
+Use an empty database. `schema.sql` does not delete existing tables: if it reports an error, stop and do not run `seed.sql`.
 
 ### 2. Lamatic
 Import or recreate the flow in `flows/`, add your own Postgres credential (user `lamatic_reader`, SSL `require`) and model credential, then deploy.
@@ -41,6 +41,9 @@ Synthetic sales for January to June 2026, using days 1–28 of each month, with 
 | 2026-06 vs 2026-05 | Desk discount of 35%: revenue falls while units stay flat |
 
 ## Limitations
+- The app has no login. Anyone who can reach it in live mode can query the connected data. Live mode is off in production unless `ALLOW_PUBLIC_LIVE=true`; set that only behind authentication.
+- The rate limit is shared by all users of one server process.
+- The figure check confirms that numbers appear in the data, not that each is used correctly.
 - The queries are written for this schema. Adapt them for other databases.
 - It compares two months. It does not forecast, and has no profit, cost or customer data.
 - The drill-down returns the six biggest drops, so it is weak on explaining growth.
@@ -59,4 +62,5 @@ Synthetic sales for January to June 2026, using days 1–28 of each month, with 
 
 ## Screenshots
 ![March vs February](screenshots/march.png)
-![March vs February, continued](screenshots/march2.png)
+![June vs May](screenshots/june.png)
+
