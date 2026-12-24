@@ -1,22 +1,45 @@
 "use server";
 
 import { getFlow } from "../lib/lamatic-client";
+import { allowRequest, checkInput, unverifiedNumbers } from "../lib/analysis.mjs";
+import samples from "../data/samples.json";
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+export type Row = { label: string; before: number; after: number; change: number };
+export type Report = {
+  answer: string;
+  evidence: Row[];
+  trend: { month: string; revenue: number | string }[];
+  unverified: string[];
+  sample: boolean;
+};
 
-export async function investigate(question: string, current: string, previous: string) {
-  if (!question.trim() || question.length > 300) return "Type a question of up to 300 characters.";
-  if (!MONTH.test(current) || !MONTH.test(previous)) return "Pick both months.";
+const list = (value: unknown) => {
+  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  return Array.isArray(parsed) ? parsed : [];
+};
 
+export async function investigate(question: string, current: string, previous: string): Promise<Report | string> {
+  const problem = checkInput(question, current, previous);
+  if (problem) return problem;
+
+  const sample = !process.env.LAMATIC_API_KEY;
   try {
-    const { client, flowId } = getFlow();
-    const res = await client.executeFlow(flowId, {
-      question,
-      current_month: current,
-      previous_month: previous,
-    });
-    if (res.result?.answer) return String(res.result.answer);
-    console.error(res);
+    let result: any;
+    if (sample) {
+      result = (samples as Record<string, unknown>)[`${current}|${previous}`];
+      if (!result) return "Sample mode only has March vs February and June vs May 2026.";
+    } else {
+      if (!allowRequest()) return "Too many requests. Wait a minute and try again.";
+      const { client, flowId } = getFlow();
+      const res = await client.executeFlow(flowId, { question, current_month: current, previous_month: previous });
+      result = res.result;
+    }
+    if (result?.answer) {
+      const evidence: Row[] = list(result.evidence);
+      // Models sometimes write 2.017.000; show it as 2,017,000.
+      const answer = String(result.answer).replace(/\b\d{1,3}(\.\d{3})+\b/g, (n) => n.replace(/\./g, ",")).replace(/percentOfDrop/g, "share of the drop");
+      return { answer, evidence, trend: list(result.trend), unverified: unverifiedNumbers(answer, evidence), sample };
+    }
   } catch (error) {
     console.error(error);
   }

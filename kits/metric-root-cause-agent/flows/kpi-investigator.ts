@@ -38,6 +38,13 @@ export const inputs = {
       "type": "select"
     }
   ],
+  "postgresNode_684": [
+    {
+      "name": "credentials",
+      "label": "Credentials",
+      "type": "select"
+    }
+  ],
   "LLMNode_187": [
     {
       "name": "generativeModelName",
@@ -60,7 +67,8 @@ export const references = {
     "kpi_investigator_llmnode_187_generative_model_name": "@model-configs/kpi-investigator_llmnode-187_generative-model-name.ts"
   },
   "scripts": {
-    "kpi_investigator_code_node_167_code": "@scripts/kpi-investigator_code-node-167_code.ts"
+    "kpi_investigator_code_node_167_code": "@scripts/kpi-investigator_code-node-167_code.ts",
+    "kpi_investigator_code_node_306_code": "@scripts/kpi-investigator_code-node-306_code.ts"
   }
 };
 
@@ -154,6 +162,39 @@ export const nodes = [
     }
   },
   {
+    "id": "postgresNode_684",
+    "type": "dynamicNode",
+    "position": {
+      "x": 0,
+      "y": 0
+    },
+    "data": {
+      "nodeId": "postgresNode",
+      "values": {
+        "id": "postgresNode_684",
+        "query": "SELECT to_char(order_date,'YYYY-MM') AS month, round(sum(revenue)) AS revenue\nFROM orders GROUP BY 1 ORDER BY 1;",
+        "action": "runQuery",
+        "nodeName": "Monthly trend",
+        "credentials": "neon-reader-2"
+      }
+    }
+  },
+  {
+    "id": "codeNode_306",
+    "type": "dynamicNode",
+    "position": {
+      "x": 0,
+      "y": 0
+    },
+    "data": {
+      "nodeId": "codeNode",
+      "values": {
+        "code": "@scripts/kpi-investigator_code-node-306_code.ts",
+        "nodeName": "Rank causes"
+      }
+    }
+  },
+  {
     "id": "LLMNode_187",
     "type": "dynamicNode",
     "position": {
@@ -203,7 +244,7 @@ export const nodes = [
         "nodeName": "API Response",
         "webhookUrl": "",
         "retry_delay": "0",
-        "outputMapping": "{\n  \"answer\": \"{{LLMNode_187.output.generatedResponse}}\"\n}"
+        "outputMapping": "{\n  \"answer\": \"{{LLMNode_187.output.generatedResponse}}\",\n  \"evidence\": \"{{codeNode_306.output.evidence}}\",\n  \"trend\": \"{{postgresNode_684.output.queryResult}}\"\n}"
       }
     }
   }
@@ -214,14 +255,6 @@ export const edges = [
     "id": "LLMNode_187-responseNode_triggerNode_1-520",
     "source": "LLMNode_187",
     "target": "responseNode_triggerNode_1",
-    "sourceHandle": "bottom",
-    "targetHandle": "top",
-    "type": "defaultEdge"
-  },
-  {
-    "id": "postgresNode_974-LLMNode_187-694",
-    "source": "postgresNode_974",
-    "target": "LLMNode_187",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"
@@ -254,6 +287,30 @@ export const edges = [
     "id": "codeNode_167-postgresNode_416-758",
     "source": "codeNode_167",
     "target": "postgresNode_416",
+    "sourceHandle": "bottom",
+    "targetHandle": "top",
+    "type": "defaultEdge"
+  },
+  {
+    "id": "codeNode_306-LLMNode_187-216",
+    "source": "codeNode_306",
+    "target": "LLMNode_187",
+    "sourceHandle": "bottom",
+    "targetHandle": "top",
+    "type": "defaultEdge"
+  },
+  {
+    "id": "postgresNode_974-postgresNode_684-815",
+    "source": "postgresNode_974",
+    "target": "postgresNode_684",
+    "sourceHandle": "bottom",
+    "targetHandle": "top",
+    "type": "defaultEdge"
+  },
+  {
+    "id": "postgresNode_684-codeNode_306-507",
+    "source": "postgresNode_684",
+    "target": "codeNode_306",
     "sourceHandle": "bottom",
     "targetHandle": "top",
     "type": "defaultEdge"

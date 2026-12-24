@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/analysis.test.mjs"
   },
   "dependencies": {
     "lamatic": "0.4.1",

@@ -1,11 +1,11 @@
-# Metric Root-Cause Agent
+﻿# Metric Root-Cause Agent
 
 Business users can see that revenue fell, but finding out why usually needs SQL. Pick two months, ask the question, and the agent compares them and names the main cause with figures.
 
 Unlike retrieval (RAG) kits, the answer comes from SQL aggregations on a live database.
 
 ## How it works
-Month check → three read-only drill-down queries → LLM explanation. See `agent.md`.
+Month check, four read-only queries, code that ranks the cause, then an LLM that only explains it. See `agent.md`.
 
 ## Setup
 
@@ -46,3 +46,17 @@ Synthetic sales for January to June 2026, using days 1–28 of each month, with 
 - The drill-down returns the six biggest drops, so it is weak on explaining growth.
 - The explanation is written by an LLM. Check important figures against the database.
 - Month values are inserted into the queries as text. The format check stops ordinary bad input but is not full protection against injection. Use a read-only user and do not expose the flow publicly without stronger validation.
+
+## Features
+- Code ranks the causes. The LLM only explains the chosen one.
+- Evidence table and waterfall chart under each answer.
+- Figures in the answer are compared with the queried data. This checks numbers, not the reasoning.
+- Months with a fall of 5% or more are listed for one-click investigation.
+- Sample mode without credentials, input checks, and a basic per-server rate limit.
+- Tests: `cd apps && npm test`.
+
+
+
+## Screenshots
+![March vs February](screenshots/march.png)
+![March vs February, continued](screenshots/march2.png)
