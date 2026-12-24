@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { investigate, type Report, type Row } from "../actions/orchestrate";
@@ -53,7 +53,7 @@ function Tiles({ evidence }: { evidence: Row[] }) {
     <div className="tiles">
       <div className="card"><span>Previous month</span><strong>{fmt(total.before)}</strong></div>
       <div className="card"><span>Selected month</span><strong>{fmt(total.after)}</strong></div>
-      <div className="card"><span>Change</span><strong className={total.change < 0 ? "neg" : "pos"}>{signed(total.change)}</strong><small>{percent.toFixed(1)}%</small></div>
+      <div className="card"><span>Change</span><strong className={total.change < 0 ? "neg" : "pos"}>{signed(total.change)}</strong><small>{total.before ? `${percent.toFixed(1)}%` : "n/a"}</small></div>
       <div className="card"><span>Main cause</span><strong className="cause">{cause ? cause.label : "None identified"}</strong></div>
     </div>
   );
@@ -113,7 +113,7 @@ export default function Home() {
             <p className="answer">{report.answer}</p>
             {report.evidence.length > 0 && (
               <span className={report.unverified.length === 0 ? "badge ok" : "badge warn"}>
-                {report.unverified.length === 0 ? "✓ Each figure appears in the data" : `Check these figures: ${report.unverified.join(", ")}`}
+                {report.unverified.length === 0 ? "✓ Figures agree with the data, allowing rounding" : `Check these figures: ${report.unverified.join(", ")}`}
               </span>
             )}
           </section>
@@ -147,3 +147,4 @@ export default function Home() {
     </>
   );
 }
+

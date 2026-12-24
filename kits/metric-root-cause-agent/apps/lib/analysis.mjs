@@ -25,7 +25,7 @@ export function unverifiedNumbers(answer, evidence) {
       if (typeof row[key] === "number") amounts.push(Math.abs(row[key]));
     }
     for (const key of ["discountBefore", "discountAfter"]) {
-      if (typeof row[key] === "number") percents.push(row[key] * 100);
+      if (typeof row[key] === "number") percents.push(Math.abs(row[key]) * 100);
     }
     if (typeof row.percentOfDrop === "number") percents.push(Math.abs(row.percentOfDrop));
     if (row.before) percents.push(Math.abs(row.change / row.before) * 100);
@@ -58,4 +58,5 @@ export function allowRequest(now = Date.now(), limit = 10, windowMs = 60_000) {
   hits.push(now);
   return true;
 }
+
 

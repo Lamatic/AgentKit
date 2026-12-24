@@ -41,6 +41,7 @@ Synthetic sales for January to June 2026, using days 1–28 of each month, with 
 | 2026-06 vs 2026-05 | Desk discount of 35%: revenue falls while units stay flat |
 
 ## Limitations
+- The queries run one after another, so data that changes during a run can give inconsistent figures.
 - The app has no login. Anyone who can reach it in live mode can query the connected data. Live mode is off in production unless `ALLOW_PUBLIC_LIVE=true`; set that only behind authentication.
 - The rate limit is shared by all users of one server process.
 - The figure check confirms that numbers appear in the data, not that each is used correctly.
@@ -63,4 +64,5 @@ Synthetic sales for January to June 2026, using days 1–28 of each month, with 
 ## Screenshots
 ![March vs February](screenshots/march.png)
 ![June vs May](screenshots/june.png)
+
 
