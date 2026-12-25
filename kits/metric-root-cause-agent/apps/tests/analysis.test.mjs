@@ -47,3 +47,9 @@ test("edge cases from review", () => {
   assert.deepEqual(unverifiedNumbers("Up 9,900% and 3%, fell by 2030.", evidence), ["9,900%", "3%", "2030"]);
   assert.equal(fixSeparators("2.017.000 at 35.000%"), "2,017,000 at 35.000%");
 });
+
+test("discount signs matter", () => {
+  const evidence = [{ before: 100, after: 80, change: -20, discountBefore: -0.1, discountAfter: 0.35 }];
+  assert.deepEqual(unverifiedNumbers("Discount went from -10% to 35%.", evidence), []);
+  assert.deepEqual(unverifiedNumbers("Discount went from 10% to 35%.", evidence), ["10%"]);
+});

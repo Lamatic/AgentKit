@@ -1,4 +1,4 @@
-﻿const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function checkInput(question, current, previous) {
   if (!question.trim() || question.length > 300) return "Type a question of up to 300 characters.";
@@ -20,23 +20,24 @@ const DATES = new RegExp(`\\b20\\d\\d-\\d\\d\\b|\\bin 20\\d\\d\\b|\\b(${MONTHS})
 export function unverifiedNumbers(answer, evidence) {
   const amounts = [];
   const percents = [];
+  const discounts = []; // signed: -10% and 10% are different discounts
   for (const row of evidence) {
     for (const key of ["before", "after", "change", "unitsBefore", "unitsAfter"]) {
       if (typeof row[key] === "number") amounts.push(Math.abs(row[key]));
     }
     for (const key of ["discountBefore", "discountAfter"]) {
-      if (typeof row[key] === "number") percents.push(Math.abs(row[key]) * 100);
+      if (typeof row[key] === "number") discounts.push(row[key] * 100);
     }
     if (typeof row.percentOfDrop === "number") percents.push(Math.abs(row.percentOfDrop));
     if (row.before) percents.push(Math.abs(row.change / row.before) * 100);
   }
-  const found = answer.replace(DATES, "").matchAll(/(\d[\d,]*(?:\.\d+)?)(\s*(?:%|percent))?/g);
-  return [...found].flatMap(([, raw, percent]) => {
+  const found = answer.replace(DATES, "").matchAll(/((?<![\w%])-)?(\d[\d,]*(?:\.\d+)?)(\s*(?:%|percent))?/g);
+  return [...found].flatMap(([, minus = "", raw, percent]) => {
     const x = Number(raw.replace(/,/g, ""));
     const ok = percent
-      ? percents.some((v) => Math.abs(v - x) <= 0.5)
+      ? percents.some((v) => Math.abs(v - x) <= 0.5) || discounts.some((v) => Math.abs(v - (minus ? -x : x)) <= 0.5)
       : amounts.some((v) => Math.abs(v - x) < 1 || (x >= 1000 && Math.round(v / 1000) * 1000 === x));
-    return ok ? [] : [raw.replace(/,$/, "") + (percent ? "%" : "")];
+    return ok ? [] : [minus + raw.replace(/,$/, "") + (percent ? "%" : "")];
   });
 }
 
