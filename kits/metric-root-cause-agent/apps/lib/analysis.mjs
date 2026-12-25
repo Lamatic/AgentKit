@@ -61,3 +61,6 @@ export function allowRequest(now = Date.now(), limit = 10, windowMs = 60_000) {
 }
 
 
+
+// True when the answer has figures other than dates.
+export const hasFigures = (answer) => /\d/.test(answer.replace(DATES, ""));

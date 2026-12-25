@@ -53,3 +53,9 @@ test("discount signs matter", () => {
   assert.deepEqual(unverifiedNumbers("Discount went from -10% to 35%.", evidence), []);
   assert.deepEqual(unverifiedNumbers("Discount went from 10% to 35%.", evidence), ["10%"]);
 });
+
+import { hasFigures } from "../lib/analysis.mjs";
+test("dates are not figures", () => {
+  assert.equal(hasFigures("Revenue did not drop in March 2026."), false);
+  assert.equal(hasFigures("It fell by 2,030."), true);
+});

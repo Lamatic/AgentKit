@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { investigate, type Report, type Row } from "../actions/orchestrate";
-import { findDrops } from "../lib/analysis.mjs";
+import { findDrops, hasFigures } from "../lib/analysis.mjs";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
@@ -112,8 +112,8 @@ export default function Home() {
             <h2>Finding: {monthName(report.current)} compared with {monthName(report.previous)}</h2>
             <p className="answer">{report.answer}</p>
             {report.evidence.length > 0 && (
-              <span className={report.unverified.length === 0 && /\d/.test(report.answer) ? "badge ok" : "badge warn"}>
-                {!/\d/.test(report.answer) ? "No figures to check" : report.unverified.length === 0 ? "✓ Numbers match the data, allowing rounding (meaning not checked)" : `Check these figures: ${report.unverified.join(", ")}`}
+              <span className={report.unverified.length === 0 && hasFigures(report.answer) ? "badge ok" : "badge warn"}>
+                {!hasFigures(report.answer) ? "No figures to check" : report.unverified.length === 0 ? "✓ Numbers match the data, allowing rounding (meaning not checked)" : `Check these figures: ${report.unverified.join(", ")}`}
               </span>
             )}
           </section>
@@ -147,6 +147,7 @@ export default function Home() {
     </>
   );
 }
+
 
 
 
