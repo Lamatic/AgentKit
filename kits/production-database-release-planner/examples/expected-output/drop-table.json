@@ -1,0 +1,49 @@
+{
+  "operations": [
+    "DROP TABLE"
+  ],
+  "target_table": [
+    "temp_users"
+  ],
+  "target_columns": [
+    []
+  ],
+  "operation_details": {
+    "action": "DROP TABLE",
+    "table_name": "temp_users"
+  },
+  "is_destructive": true,
+  "data_loss_potential": "HIGH",
+  "explanation": "Drops the table temp_users.",
+  "behavior_analysis": {
+    "blocking_risk": "HIGH",
+    "lock_type": "ACCESS EXCLUSIVE",
+    "production_risk": "HIGH",
+    "reasoning": "The operation is DROP TABLE, which requires an ACCESS EXCLUSIVE lock on the target table, blocks all concurrent access, and carries a HIGH blocking and production risk because the table is removed entirely.",
+    "table_rewrite": false
+  },
+  "deployment_strategy": {
+    "deployment_order": [
+      "DROP TABLE"
+    ],
+    "estimated_downtime": "LOW",
+    "maintenance_window_required": true,
+    "recommendation": {
+      "best_practice": "Execute the migration using a phased rollout approach following the specified deployment order while respecting the high blocking and production risks.",
+      "summary": "A phased rollout strategy is recommended due to the high production and blocking risks associated with the DROP TABLE operation.",
+      "why": "The operation acquires an ACCESS EXCLUSIVE lock, blocks all concurrent access, is destructive, and carries HIGH data loss potential."
+    },
+    "strategy": "PHASED_ROLLOUT"
+  },
+  "release_plan": {
+    "release_decision": {
+      "confidence": "HIGH",
+      "status": "REJECT"
+    },
+    "rollback_strategy": {
+      "rollback_order": [],
+      "rollback_possible": false,
+      "rollback_warning": "Dropping a table is an irreversible operation that permanently deletes all data and schema definitions within the table."
+    }
+  }
+}

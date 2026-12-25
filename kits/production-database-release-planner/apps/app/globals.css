@@ -1,0 +1,212 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f4f6fb;
+  --bg-canvas-soft: #eef2f8;
+  --bg-panel: rgba(255, 255, 255, 0.88);
+  --bg-panel-strong: #ffffff;
+  --bg-editor: #f8fafc;
+  --bg-editor-muted: #f1f5f9;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(37, 99, 235, 0.18);
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #6b7280;
+  --accent-blue: #2563eb;
+  --accent-blue-soft: #dbeafe;
+  --accent-green: #15803d;
+  --accent-amber: #c2410c;
+  --accent-red: #b91c1c;
+  --shadow-panel: 0 18px 60px rgba(15, 23, 42, 0.08);
+  --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.06);
+
+  /* Report surface, border, and text tokens (values match the Tailwind
+     slate palette the report used before). */
+  --report-surface: #ffffff;
+  --report-surface-muted: oklch(98.4% 0.003 247.858);
+  --report-line: oklch(92.9% 0.013 255.508);
+  --report-ink-strong: oklch(12.9% 0.042 264.695);
+  --report-ink: oklch(20.8% 0.042 265.755);
+  --report-ink-secondary: oklch(44.6% 0.043 257.281);
+  --report-ink-muted: oklch(55.4% 0.046 257.417);
+  --report-ink-faint: oklch(70.4% 0.04 256.788);
+
+  /* Interactive state (selected report tab). */
+  --report-active-border: oklch(88.2% 0.059 254.128);
+  --report-active-bg: oklch(97% 0.014 254.604);
+  --report-active-text: oklch(48.8% 0.243 264.376);
+
+  /* Status tones used by StatusBadge. */
+  --status-neutral-border: var(--report-line);
+  --status-neutral-bg: var(--report-surface-muted);
+  --status-neutral-text: var(--report-ink-secondary);
+  --status-success-border: oklch(90.5% 0.093 164.15);
+  --status-success-bg: oklch(97.9% 0.021 166.113);
+  --status-success-text: oklch(50.8% 0.118 165.612);
+  --status-warning-border: oklch(92.4% 0.12 95.746);
+  --status-warning-bg: oklch(98.7% 0.022 95.277);
+  --status-warning-text: oklch(55.5% 0.163 48.998);
+  --status-danger-border: oklch(89.2% 0.058 10.001);
+  --status-danger-bg: oklch(96.9% 0.015 12.422);
+  --status-danger-text: oklch(51.4% 0.222 16.935);
+  --status-info-border: var(--report-active-border);
+  --status-info-bg: var(--report-active-bg);
+  --status-info-text: var(--report-active-text);
+}
+
+/* Expose the semantic tokens as Tailwind utilities, e.g. `border-report-line`,
+   `text-report-ink-muted`, `bg-status-success-bg`. */
+@theme inline {
+  --color-report-surface: var(--report-surface);
+  --color-report-surface-muted: var(--report-surface-muted);
+  --color-report-line: var(--report-line);
+  --color-report-ink-strong: var(--report-ink-strong);
+  --color-report-ink: var(--report-ink);
+  --color-report-ink-secondary: var(--report-ink-secondary);
+  --color-report-ink-muted: var(--report-ink-muted);
+  --color-report-ink-faint: var(--report-ink-faint);
+  --color-report-active-border: var(--report-active-border);
+  --color-report-active-bg: var(--report-active-bg);
+  --color-report-active-text: var(--report-active-text);
+  --color-status-neutral-border: var(--status-neutral-border);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-text: var(--status-neutral-text);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-text: var(--status-success-text);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-text: var(--status-warning-text);
+  --color-status-danger-border: var(--status-danger-border);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-text: var(--status-danger-text);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-text: var(--status-info-text);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.18), transparent 24%),
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.55), transparent 30%),
+    linear-gradient(180deg, #f8fafc 0%, #f2f5fb 42%, #edf2f8 100%);
+  color: var(--text-primary);
+  font-family: var(--font-manrope), sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(37, 99, 235, 0.16);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.08);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.34);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.48);
+}
+
+.grid-overlay {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.18), transparent 88%);
+}
+
+.panel {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-panel);
+}
+
+.panel-strong {
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  background: var(--bg-panel-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.code-font {
+  font-family: var(--font-ibm-plex-mono), monospace;
+}
+
+.soft-ring {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 0 1px rgba(15, 23, 42, 0.02);
+}
+
+.surface-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.surface-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.95),
+    rgba(219, 234, 254, 0.92) 55%,
+    rgba(255, 255, 255, 0.72)
+  );
+}
+
+.spin-slow {
+  animation: spin-slow 14s linear infinite;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-signal {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.pulse-signal {
+  animation: pulse-signal 1.8s ease-in-out infinite;
+}

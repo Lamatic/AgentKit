@@ -1,0 +1,66 @@
+{
+  "operations": [
+    "CREATE TABLE"
+  ],
+  "target_table": [
+    "audit_logs"
+  ],
+  "target_columns": [
+    [
+      "id",
+      "action"
+    ]
+  ],
+  "operation_details": {
+    "action": "CREATE TABLE",
+    "table_name": "audit_logs",
+    "columns": [
+      {
+        "column": "id",
+        "data_type": "SERIAL",
+        "constraint_type": "PRIMARY KEY"
+      },
+      {
+        "column": "action",
+        "data_type": "TEXT",
+        "nullable": false
+      }
+    ]
+  },
+  "is_destructive": false,
+  "data_loss_potential": "LOW",
+  "explanation": "Creates the audit_logs table with id and action columns.",
+  "behavior_analysis": {
+    "blocking_risk": "LOW",
+    "lock_type": "ACCESS EXCLUSIVE",
+    "production_risk": "LOW",
+    "reasoning": "The operation creates a new table, which requires an ACCESS EXCLUSIVE lock but does not rewrite an existing table. The blocking and production risks are evaluated as LOW because the table is newly created.",
+    "table_rewrite": false
+  },
+  "deployment_strategy": {
+    "deployment_order": [
+      "CREATE TABLE"
+    ],
+    "estimated_downtime": "LOW",
+    "maintenance_window_required": false,
+    "recommendation": {
+      "best_practice": "Execute the CREATE TABLE statement directly since the target table is newly created and does not impact existing relations.",
+      "summary": "Execute the migration directly as a single step.",
+      "why": "Both production_risk and blocking_risk are LOW, and the operation creates a new table without rewriting existing data."
+    },
+    "strategy": "DIRECT_MIGRATION"
+  },
+  "release_plan": {
+    "release_decision": {
+      "confidence": "HIGH",
+      "status": "APPROVE"
+    },
+    "rollback_strategy": {
+      "rollback_order": [
+        "DROP TABLE audit_logs"
+      ],
+      "rollback_possible": true,
+      "rollback_warning": "Dropping the table will result in the loss of all data stored within the audit_logs table."
+    }
+  }
+}
