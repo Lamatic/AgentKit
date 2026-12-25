@@ -113,7 +113,7 @@ export default function Home() {
             <p className="answer">{report.answer}</p>
             {report.evidence.length > 0 && (
               <span className={report.unverified.length === 0 ? "badge ok" : "badge warn"}>
-                {report.unverified.length === 0 ? "✓ Figures agree with the data, allowing rounding" : `Check these figures: ${report.unverified.join(", ")}`}
+                {report.unverified.length === 0 ? "✓ Numbers found in the data (meaning not checked)" : `Check these figures: ${report.unverified.join(", ")}`}
               </span>
             )}
           </section>
@@ -147,4 +147,5 @@ export default function Home() {
     </>
   );
 }
+
 
