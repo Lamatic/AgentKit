@@ -1,0 +1,22 @@
+{
+  "name": "metric-root-cause-agent",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test tests/analysis.test.mjs"
+  },
+  "dependencies": {
+    "lamatic": "0.4.1",
+    "next": "16.5.1",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}
