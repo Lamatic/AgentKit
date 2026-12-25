@@ -44,7 +44,7 @@ export default function SqlEditor({
           aria-hidden="true"
           className="max-h-[430px] overflow-hidden border-r border-slate-200 bg-[var(--bg-editor-muted)]"
         >
-          <pre className="code-font m-0 px-4 py-4 text-right text-[12px] leading-6 text-slate-400">
+          <pre className="code-font m-0 px-4 py-4 text-right text-[12px] leading-10 text-slate-400">
             {lineNumbers.map((line) => (
               <div key={line}>{line}</div>
             ))}

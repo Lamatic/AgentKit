@@ -19,6 +19,70 @@
   --accent-red: #b91c1c;
   --shadow-panel: 0 18px 60px rgba(15, 23, 42, 0.08);
   --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.06);
+
+  /* Report surface, border, and text tokens (values match the Tailwind
+     slate palette the report used before). */
+  --report-surface: #ffffff;
+  --report-surface-muted: oklch(98.4% 0.003 247.858);
+  --report-line: oklch(92.9% 0.013 255.508);
+  --report-ink-strong: oklch(12.9% 0.042 264.695);
+  --report-ink: oklch(20.8% 0.042 265.755);
+  --report-ink-secondary: oklch(44.6% 0.043 257.281);
+  --report-ink-muted: oklch(55.4% 0.046 257.417);
+  --report-ink-faint: oklch(70.4% 0.04 256.788);
+
+  /* Interactive state (selected report tab). */
+  --report-active-border: oklch(88.2% 0.059 254.128);
+  --report-active-bg: oklch(97% 0.014 254.604);
+  --report-active-text: oklch(48.8% 0.243 264.376);
+
+  /* Status tones used by StatusBadge. */
+  --status-neutral-border: var(--report-line);
+  --status-neutral-bg: var(--report-surface-muted);
+  --status-neutral-text: var(--report-ink-secondary);
+  --status-success-border: oklch(90.5% 0.093 164.15);
+  --status-success-bg: oklch(97.9% 0.021 166.113);
+  --status-success-text: oklch(50.8% 0.118 165.612);
+  --status-warning-border: oklch(92.4% 0.12 95.746);
+  --status-warning-bg: oklch(98.7% 0.022 95.277);
+  --status-warning-text: oklch(55.5% 0.163 48.998);
+  --status-danger-border: oklch(89.2% 0.058 10.001);
+  --status-danger-bg: oklch(96.9% 0.015 12.422);
+  --status-danger-text: oklch(51.4% 0.222 16.935);
+  --status-info-border: var(--report-active-border);
+  --status-info-bg: var(--report-active-bg);
+  --status-info-text: var(--report-active-text);
+}
+
+/* Expose the semantic tokens as Tailwind utilities, e.g. `border-report-line`,
+   `text-report-ink-muted`, `bg-status-success-bg`. */
+@theme inline {
+  --color-report-surface: var(--report-surface);
+  --color-report-surface-muted: var(--report-surface-muted);
+  --color-report-line: var(--report-line);
+  --color-report-ink-strong: var(--report-ink-strong);
+  --color-report-ink: var(--report-ink);
+  --color-report-ink-secondary: var(--report-ink-secondary);
+  --color-report-ink-muted: var(--report-ink-muted);
+  --color-report-ink-faint: var(--report-ink-faint);
+  --color-report-active-border: var(--report-active-border);
+  --color-report-active-bg: var(--report-active-bg);
+  --color-report-active-text: var(--report-active-text);
+  --color-status-neutral-border: var(--status-neutral-border);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-text: var(--status-neutral-text);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-text: var(--status-success-text);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-text: var(--status-warning-text);
+  --color-status-danger-border: var(--status-danger-border);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-text: var(--status-danger-text);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-text: var(--status-info-text);
 }
 
 *,

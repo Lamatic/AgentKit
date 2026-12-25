@@ -24,7 +24,81 @@
     ],
     []
   ],
+  "operation_details": [
+    {
+      "action": "CREATE TABLE",
+      "table_name": "audit_logs",
+      "columns": [
+        {
+          "column": "id",
+          "data_type": "SERIAL",
+          "constraint_type": "PRIMARY KEY"
+        },
+        {
+          "column": "action",
+          "data_type": "TEXT",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "action": "ADD COLUMN",
+      "column": "email_verified",
+      "data_type": "BOOLEAN",
+      "default": "FALSE"
+    },
+    {
+      "action": "CREATE INDEX",
+      "index_name": "idx_users_email_verified",
+      "columns": [
+        "email_verified"
+      ]
+    },
+    {
+      "action": "DROP TABLE",
+      "table_name": "temp_users"
+    }
+  ],
   "is_destructive": true,
   "data_loss_potential": "HIGH",
-  "explanation": "Creates the audit_logs table, adds the email_verified column to the users table, creates an index on the email_verified column, and drops the temp_users table."
+  "explanation": "Creates the audit_logs table with id and action columns, adds an email_verified boolean column with a default of false to the users table, creates an index on the email_verified column of the users table, and drops the temp_users table.",
+  "behavior_analysis": {
+    "blocking_risk": "HIGH",
+    "lock_type": "ACCESS EXCLUSIVE",
+    "production_risk": "HIGH",
+    "reasoning": "The migration includes CREATE TABLE, ADD COLUMN with a default value, CREATE INDEX, and DROP TABLE operations. The ADD COLUMN operation with a default value acquires an ACCESS EXCLUSIVE lock on the users table and does not require a physical table rewrite in modern PostgreSQL versions. The CREATE TABLE operation requires an ACCESS EXCLUSIVE lock on the new table. The CREATE INDEX operation acquires a SHARE lock. The DROP TABLE operation acquires an ACCESS EXCLUSIVE lock on temp_users. Overall lock type is ACCESS EXCLUSIVE as multiple operations require exclusive access. The table_rewrite is false because none of the operations rewrite an existing table. The blocking_risk is HIGH because DROP TABLE and ACCESS EXCLUSIVE table modifications block concurrent reads and writes. The production_risk is HIGH due to the presence of DROP TABLE and exclusive locking operations.",
+    "table_rewrite": false
+  },
+  "deployment_strategy": {
+    "deployment_order": [
+      "CREATE TABLE",
+      "ADD COLUMN",
+      "CREATE INDEX",
+      "DROP TABLE"
+    ],
+    "estimated_downtime": "HIGH",
+    "maintenance_window_required": true,
+    "recommendation": {
+      "best_practice": "Execute operations carefully considering the high blocking risk and exclusive locks associated with the migration steps.",
+      "summary": "Phased rollout recommended due to high production risk and high blocking risk.",
+      "why": "The migration includes operations that acquire ACCESS EXCLUSIVE locks and drop tables, resulting in a high production risk and high blocking risk."
+    },
+    "strategy": "PHASED_ROLLOUT"
+  },
+  "release_plan": {
+    "release_decision": {
+      "confidence": "HIGH",
+      "status": "REJECT"
+    },
+    "rollback_strategy": {
+      "rollback_order": [
+        "CREATE TABLE temp_users ...",
+        "DROP INDEX idx_users_email_verified",
+        "ALTER TABLE users DROP COLUMN email_verified",
+        "DROP TABLE audit_logs"
+      ],
+      "rollback_possible": true,
+      "rollback_warning": "Dropping temp_users is irreversible and results in permanent data loss of any contents within that table."
+    }
+  }
 }

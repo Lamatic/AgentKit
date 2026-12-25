@@ -1,10 +1,55 @@
 {
-  "operations": "ADD COLUMN",
-  "target_table": "users",
-  "target_columns": [
-    "email_verified"
+  "operations": [
+    "ADD COLUMN"
   ],
+  "target_table": [
+    "users"
+  ],
+  "target_columns": [
+    [
+      "email_verified"
+    ]
+  ],
+  "operation_details": {
+    "action": "ADD COLUMN",
+    "column": "email_verified",
+    "data_type": "BOOLEAN",
+    "default": "FALSE"
+  },
   "is_destructive": false,
   "data_loss_potential": "LOW",
-  "explanation": "Adds the email_verified column to the users table."
+  "explanation": "Adds a new column named email_verified of type BOOLEAN with a default value of FALSE to the users table.",
+  "behavior_analysis": {
+    "blocking_risk": "UNKNOWN",
+    "lock_type": "ACCESS EXCLUSIVE",
+    "production_risk": "UNKNOWN",
+    "reasoning": "The operation adds a column with a non-null default value to an existing table, which requires an ACCESS EXCLUSIVE lock and causes a table rewrite in PostgreSQL. Blocking risk and production risk are UNKNOWN because table size, row count, and concurrent workload are not provided in the input.",
+    "table_rewrite": true
+  },
+  "deployment_strategy": {
+    "deployment_order": [
+      "ADD COLUMN"
+    ],
+    "estimated_downtime": "UNKNOWN",
+    "maintenance_window_required": false,
+    "recommendation": {
+      "best_practice": "Execute the migration operation while respecting the behavior characteristics identified in the behavior analysis.",
+      "summary": "Use a phased rollout strategy for the migration operation due to UNKNOWN production risk and blocking risk.",
+      "why": "The production_risk and blocking_risk are UNKNOWN, and the operation acquires an ACCESS EXCLUSIVE lock and causes a table_rewrite."
+    },
+    "strategy": "PHASED_ROLLOUT"
+  },
+  "release_plan": {
+    "release_decision": {
+      "confidence": "MEDIUM",
+      "status": "APPROVE_WITH_CAUTION"
+    },
+    "rollback_strategy": {
+      "rollback_order": [
+        "ALTER TABLE users DROP COLUMN email_verified;"
+      ],
+      "rollback_possible": true,
+      "rollback_warning": "Dropping the column will permanently remove all data stored in email_verified."
+    }
+  }
 }

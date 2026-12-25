@@ -34,8 +34,9 @@ Each agent receives the previous agent's JSON output, appends its own analysis, 
 Current stack information reflected in the project is:
 
 - Lamatic AgentKit
-- React
+- Next.js and React
 - TypeScript
+- Tailwind CSS
 - JSON Schema
 
 ## Agent Pipeline
@@ -58,16 +59,18 @@ Final Release Report
 
 ```text
 production-database-release-planner/
-├── apps/
+├── apps/                 # Next.js app (SQL editor + release report)
 ├── assets/
-│   ├── diagrams/
-│   └── screenshots/
+│   └── diagrams/
+├── constitutions/        # Guardrails applied to the flow
 ├── docs/
 ├── examples/
 │   ├── input/
-│   └── expected-output/
-├── flows/
-├── prompts/
+│   ├── expected-output/
+│   └── test-cases.md
+├── flows/                # Lamatic flow export
+├── model-configs/        # Model settings per LLM node
+├── prompts/              # System and user prompts per LLM node
 ├── schemas/
 │   ├── migration-understanding.schema.json
 │   ├── behavior-analysis.schema.json
@@ -114,54 +117,44 @@ production-database-release-planner/
 
 5. Open [http://localhost:3000](http://localhost:3000), paste or select a preset SQL migration, and run the pipeline.
 
-### Before deploying to production
+### Lamatic flow setup
 
-The Chat Widget trigger in `flows/production-database-release-planner.ts` currently restricts embedding to `http://localhost:3000` (`data.values.domains` on the `trigger` node). Once you have a production domain, update this list in Lamatic Studio (or re-export the flow) to include it — otherwise the deployed widget will refuse to load from your production origin.
+The flow in `flows/production-database-release-planner.ts` starts with an **API Request** trigger (input: `chatMessage`) and ends with an **API Response** node (output: `content`). The app calls it through Lamatic's `executeWorkflow` API, so the API key stays on the server.
+
+After deploying the flow in Lamatic Studio:
+
+- Wait until every deployment step shows as complete.
+- Check that the flow appears in **API Playground**. If it does not, the app will get `Workflow not found` from Lamatic.
+- Copy the flow ID, project ID, API URL and an API key into the app's environment variables.
 
 ## Example Workflow
 
-1. Provide an SQL migration input file in examples/input/.
-2. Run the migration through the agent pipeline.
-3. Review the generated outputs and release recommendation.
-4. Compare the result with the reference output in examples/expected-output/.
+1. Pick a preset in the app, or paste a migration from `examples/input/`.
+2. Click **Run Release Safety Pipeline**.
+3. Review the report tabs: Intent & Scope, Lock & Risk Analysis, Deployment Strategy, and Release & Rollback.
+4. Compare the result with the checks in [examples/test-cases.md](examples/test-cases.md).
 
 ## Documentation
 
-Available documentation:
-
-- docs/architecture.md
-- docs/pipeline.md
-- docs/design-decisions.md
-- docs/roadmap.md
-
-Examples directory:
-
-```text
-examples/
-├── input/
-└── expected-output/
-```
+- [docs/architecture.md](docs/architecture.md): what each agent does and why the work is split.
+- [docs/pipeline.md](docs/pipeline.md): the JSON contract of each stage and the request path through the app.
+- [docs/design-decisions.md](docs/design-decisions.md): the main design choices and their reasons.
+- [docs/roadmap.md](docs/roadmap.md): current scope and planned work.
+- [examples/test-cases.md](examples/test-cases.md): what each example migration tests and what to check.
+- [agent.md](agent.md): agent identity, guardrails, environment setup and common failure modes.
 
 ## Status
 
-🚧 Active Development
-
-Current focus:
-
-- Refining agent prompts
-- Improving evaluation accuracy
-- Expanding migration test cases
-- Enhancing documentation
+Version 1.0.0. The four-stage flow, the Next.js app and the stage schemas are complete. PostgreSQL is the only supported database engine.
 
 ## Future Work
 
-- Support additional database engines beyond PostgreSQL.
-- Expand migration pattern coverage.
-- Improve agent evaluation accuracy.
-- Add automated schema validation.
-- Introduce policy-based release approval.
 - Support additional database engines (MySQL, SQLite, SQL Server).
-- Integrate automated migration validation and policy enforcement.
+- Expand migration pattern coverage.
+- Run the examples automatically and compare them with the expected outputs.
+- Introduce policy-based release approval.
+
+See [docs/roadmap.md](docs/roadmap.md) for details.
 
 ## License
 

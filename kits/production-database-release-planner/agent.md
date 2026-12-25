@@ -15,8 +15,9 @@ Centralizing the four-agent chain into one deployed Lamatic flow keeps prompt/mo
 - **Flow ID / Env key mapping:** `production-database-release-planner` (configured via `LAMATIC_FLOW_ID`)
 
 #### Trigger
-- **Invocation type:** Chat Widget trigger, called from the app's server route as a workflow execution.
-- **Expected input shape:** a single field, `chatMessage` (string), containing the raw SQL migration text. The app forwards the SQL editor contents as `chatMessage` so the flow receives the same logical input as the Lamatic chatbot (see `apps/lib/lamatic.ts`, `LAMATIC_FLOW_INPUT_FIELD`).
+- **Invocation type:** API Request trigger (`graphqlNode`, realtime), called from the app's server route through Lamatic's `executeWorkflow` GraphQL API.
+- **Expected input shape:** a single field, `chatMessage` (string), containing the raw SQL migration text. The app forwards the SQL editor contents as `chatMessage` (see `apps/lib/lamatic.ts`, `LAMATIC_FLOW_INPUT_FIELD`).
+- **Flow response:** the API Response node returns `{ "content": "<stage 1 JSON>\n<stage 2 JSON>\n<stage 3 JSON>\n<stage 4 JSON>" }`. The app extracts and merges these JSON objects into one result.
 
 #### What it does
 Conceptually, the flow chains four LLM stages, each enriching the same JSON artifact:
@@ -114,11 +115,12 @@ This kit contains a single runnable flow that behaves as a fixed four-stage pipe
 |---|---|---|
 | Request fails with a generic "Migration analysis failed" error | Missing/incorrect Lamatic env vars, or upstream flow error | Check server logs for the detailed message; re-copy keys from Lamatic Studio |
 | "SQL is required" | Empty or whitespace-only SQL submitted | Enter a non-empty migration or select a preset |
-| Pipeline hangs and eventually errors after ~60s | `maxDuration` exceeded on a slow flow run | Check the flow in Lamatic Studio for a stuck node; simplify the migration input |
+| Server log shows `Lamatic request failed (400): Workflow not found` | The deployed flow does not use an API Request trigger, or the latest deployment has not finished | Make sure the flow starts with an API Request trigger, redeploy, and check that it appears in Lamatic Studio's API Playground |
+| Pipeline errors after ~50s | The Lamatic call hit the app's 50 s timeout (the route's `maxDuration` is 60 s) | Check the flow in Lamatic Studio for a stuck node; simplify the migration input |
 | Result shows a target column set that doesn't match its operation | `operations`, `target_table`, and `target_columns` arrays returned by the flow have mismatched lengths | Validated and rejected before reaching the UI in `apps/lib/lamatic.ts`; check the flow's prompt output if this recurs |
 | `blocking_risk`/`production_risk` show as invalid instead of `UNKNOWN` | Downstream schema stage doesn't allow `UNKNOWN` | Ensure `schemas/deployment-strategy.schema.json` and `schemas/release-plan.schema.json` include `UNKNOWN` in those enums |
 
 ## Notes
 - This kit is intended to be deployed via Vercel from `apps/`; a one-click deploy link is provided in `lamatic.config.ts`.
 - The recommended workflow is "pre and post": build and deploy the flow in Lamatic Studio first, then wire the resulting env keys into this app.
-- The Chat Widget trigger's `domains` allowlist is currently restricted to `http://localhost:3000`. Update it to your production origin in Lamatic Studio before deploying, or the widget will refuse to load there.
+- The flow must use an **API Request** trigger. Lamatic's `executeWorkflow` API cannot run a flow that starts with a Chat Widget trigger and returns "Workflow not found".

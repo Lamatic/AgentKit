@@ -120,6 +120,9 @@ export default function ReleasePlanner({
           return false;
         }
 
+        // The app makes one request for the whole flow, so it cannot know when
+        // an individual stage finishes. Only mark nodes as RUNNING here; they
+        // become COMPLETED or ERROR together once the single response arrives.
         currentNodeIndexRef.current = nodeIndex;
         setPipelineNodes((currentNodes) =>
           setPipelineNodeState(currentNodes, nodeIndex, "RUNNING", null),
@@ -130,10 +133,6 @@ export default function ReleasePlanner({
         if (executionIdRef.current !== currentExecutionId) {
           return false;
         }
-
-        setPipelineNodes((currentNodes) =>
-          setPipelineNodeState(currentNodes, nodeIndex, "COMPLETED", null),
-        );
       }
 
       return true;
@@ -168,28 +167,15 @@ export default function ReleasePlanner({
 
       clearPendingExecution();
 
+      // The flow ran as a single request that failed, so no stage produced a
+      // usable result. Mark every node as failed rather than implying that
+      // the earlier stages completed.
       setPipelineNodes((currentNodes) =>
-        currentNodes.map((node, nodeIndex) => {
-          if (nodeIndex < currentNodeIndexRef.current) {
-            return {
-              ...node,
-              status: "COMPLETED",
-            };
-          }
-
-          if (nodeIndex === currentNodeIndexRef.current) {
-            return {
-              ...node,
-              status: "ERROR",
-            };
-          }
-
-          return {
-            ...node,
-            status: "IDLE",
-            summary: null,
-          };
-        }),
+        currentNodes.map((node) => ({
+          ...node,
+          status: "ERROR",
+          summary: null,
+        })),
       );
 
       setResult(null);

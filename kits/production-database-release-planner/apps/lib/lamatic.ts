@@ -9,12 +9,13 @@ import type {
   StrategyType,
 } from "@/types/migrationPipeline";
 
-// The deployed Lamatic flow is triggered from the Chat Widget and expects
-// the user's text under the `chatMessage` field. Forward the editor SQL
-// as `chatMessage` so the flow receives the same logical input as the
-// Lamatic chatbot.
+// The deployed Lamatic flow starts with an API Request trigger whose input
+// schema has a single `chatMessage` field. Forward the editor SQL under
+// that field.
 
 export const LAMATIC_FLOW_INPUT_FIELD = "chatMessage" as const;
+
+const LAMATIC_REQUEST_TIMEOUT_MS = 50_000;
 
 type LamaticWorkflowResponse = {
   data?: {
@@ -62,6 +63,34 @@ const downtimeLevels = new Set<DowntimeLevel>([
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+// Reads a dotted path such as "release_plan.rollback_strategy.rollback_order".
+// Returns undefined as soon as any segment is missing or not an object, so the
+// coerce* helpers report the full path in their error message.
+function readPath(value: unknown, path: string): unknown {
+  let current: unknown = value;
+
+  for (const key of path.split(".")) {
+    if (!isRecord(current)) {
+      return undefined;
+    }
+    current = current[key];
+  }
+
+  return current;
+}
+
+function stringAt(value: unknown, path: string): string {
+  return coerceString(readPath(value, path), path);
+}
+
+function enumAt<T extends string>(
+  value: unknown,
+  path: string,
+  allowed: Set<T>,
+): T {
+  return coerceEnum(readPath(value, path), allowed, path);
 }
 
 function parseMaybeJson(value: unknown): unknown {
@@ -411,6 +440,9 @@ async function invokeLamaticEndpoint(
       "Content-Type": "application/json",
       "x-project-id": projectId,
     },
+    // Stay below the route's maxDuration (60s) so a stalled Lamatic call
+    // fails with an error instead of hanging until the platform kills it.
+    signal: AbortSignal.timeout(LAMATIC_REQUEST_TIMEOUT_MS),
     body: JSON.stringify({
       query: EXECUTE_WORKFLOW_QUERY,
       variables: {
@@ -516,162 +548,62 @@ function parseMigrationResult(rawResult: unknown): MigrationPipelineResult {
     explanation: coerceString(result.explanation, "explanation"),
 
     behavior_analysis: {
-      blocking_risk: coerceEnum(
-        result.behavior_analysis &&
-          isRecord(result.behavior_analysis)
-          ? result.behavior_analysis.blocking_risk
-          : undefined,
-        riskLevels,
-        "behavior_analysis.blocking_risk",
-      ),
-
-      lock_type: coerceString(
-        result.behavior_analysis &&
-          isRecord(result.behavior_analysis)
-          ? result.behavior_analysis.lock_type
-          : undefined,
-        "behavior_analysis.lock_type",
-      ),
-
-      production_risk: coerceEnum(
-        result.behavior_analysis &&
-          isRecord(result.behavior_analysis)
-          ? result.behavior_analysis.production_risk
-          : undefined,
-        riskLevels,
-        "behavior_analysis.production_risk",
-      ),
-
-      reasoning: coerceString(
-        result.behavior_analysis &&
-          isRecord(result.behavior_analysis)
-          ? result.behavior_analysis.reasoning
-          : undefined,
-        "behavior_analysis.reasoning",
-      ),
-
+      blocking_risk: enumAt(result, "behavior_analysis.blocking_risk", riskLevels),
+      lock_type: stringAt(result, "behavior_analysis.lock_type"),
+      production_risk: enumAt(result, "behavior_analysis.production_risk", riskLevels),
+      reasoning: stringAt(result, "behavior_analysis.reasoning"),
       table_rewrite: coerceBooleanOrUnknown(
-        result.behavior_analysis &&
-          isRecord(result.behavior_analysis)
-          ? result.behavior_analysis.table_rewrite
-          : undefined,
+        readPath(result, "behavior_analysis.table_rewrite"),
         "behavior_analysis.table_rewrite",
       ),
     },
 
     deployment_strategy: {
       deployment_order: coerceStringArray(
-        result.deployment_strategy &&
-          isRecord(result.deployment_strategy)
-          ? result.deployment_strategy.deployment_order
-          : undefined,
+        readPath(result, "deployment_strategy.deployment_order"),
         "deployment_strategy.deployment_order",
       ),
-
-      estimated_downtime: coerceEnum(
-        result.deployment_strategy &&
-          isRecord(result.deployment_strategy)
-          ? result.deployment_strategy.estimated_downtime
-          : undefined,
-        downtimeLevels,
+      estimated_downtime: enumAt(
+        result,
         "deployment_strategy.estimated_downtime",
+        downtimeLevels,
       ),
-
       maintenance_window_required: coerceBoolean(
-        result.deployment_strategy &&
-          isRecord(result.deployment_strategy)
-          ? result.deployment_strategy.maintenance_window_required
-          : undefined,
+        readPath(result, "deployment_strategy.maintenance_window_required"),
         "deployment_strategy.maintenance_window_required",
       ),
-
       recommendation: {
-        best_practice: coerceString(
-          result.deployment_strategy &&
-            isRecord(result.deployment_strategy) &&
-            isRecord(result.deployment_strategy.recommendation)
-            ? result.deployment_strategy.recommendation.best_practice
-            : undefined,
-          "deployment_strategy.recommendation.best_practice",
-        ),
-
-        summary: coerceString(
-          result.deployment_strategy &&
-            isRecord(result.deployment_strategy) &&
-            isRecord(result.deployment_strategy.recommendation)
-            ? result.deployment_strategy.recommendation.summary
-            : undefined,
-          "deployment_strategy.recommendation.summary",
-        ),
-
-        why: coerceString(
-          result.deployment_strategy &&
-            isRecord(result.deployment_strategy) &&
-            isRecord(result.deployment_strategy.recommendation)
-            ? result.deployment_strategy.recommendation.why
-            : undefined,
-          "deployment_strategy.recommendation.why",
-        ),
+        best_practice: stringAt(result, "deployment_strategy.recommendation.best_practice"),
+        summary: stringAt(result, "deployment_strategy.recommendation.summary"),
+        why: stringAt(result, "deployment_strategy.recommendation.why"),
       },
-
-      strategy: coerceEnum(
-        result.deployment_strategy &&
-          isRecord(result.deployment_strategy)
-          ? result.deployment_strategy.strategy
-          : undefined,
-        strategyTypes,
-        "deployment_strategy.strategy",
-      ),
+      strategy: enumAt(result, "deployment_strategy.strategy", strategyTypes),
     },
 
     release_plan: {
       release_decision: {
-        confidence: coerceEnum(
-          result.release_plan &&
-            isRecord(result.release_plan) &&
-            isRecord(result.release_plan.release_decision)
-            ? result.release_plan.release_decision.confidence
-            : undefined,
-          confidenceLevels,
+        confidence: enumAt(
+          result,
           "release_plan.release_decision.confidence",
+          confidenceLevels,
         ),
-
-        status: coerceEnum(
-          result.release_plan &&
-            isRecord(result.release_plan) &&
-            isRecord(result.release_plan.release_decision)
-            ? result.release_plan.release_decision.status
-            : undefined,
-          releaseStatuses,
+        status: enumAt(
+          result,
           "release_plan.release_decision.status",
+          releaseStatuses,
         ),
       },
-
       rollback_strategy: {
         rollback_order: coerceStringArray(
-          result.release_plan &&
-            isRecord(result.release_plan) &&
-            isRecord(result.release_plan.rollback_strategy)
-            ? result.release_plan.rollback_strategy.rollback_order
-            : undefined,
+          readPath(result, "release_plan.rollback_strategy.rollback_order"),
           "release_plan.rollback_strategy.rollback_order",
         ),
-
         rollback_possible: coerceBoolean(
-          result.release_plan &&
-            isRecord(result.release_plan) &&
-            isRecord(result.release_plan.rollback_strategy)
-            ? result.release_plan.rollback_strategy.rollback_possible
-            : undefined,
+          readPath(result, "release_plan.rollback_strategy.rollback_possible"),
           "release_plan.rollback_strategy.rollback_possible",
         ),
-
-        rollback_warning: coerceString(
-          result.release_plan &&
-            isRecord(result.release_plan) &&
-            isRecord(result.release_plan.rollback_strategy)
-            ? result.release_plan.rollback_strategy.rollback_warning
-            : undefined,
+        rollback_warning: stringAt(
+          result,
           "release_plan.rollback_strategy.rollback_warning",
         ),
       },

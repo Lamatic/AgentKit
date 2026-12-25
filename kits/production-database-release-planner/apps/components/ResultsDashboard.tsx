@@ -68,24 +68,24 @@ const strategyToneMap: Record<StrategyType, "green" | "amber" | "red"> = {
 
 function EmptyState() {
   return (
-    <section className="panel-strong mt-6 overflow-hidden rounded-[22px] border border-slate-200/90">
-      <div className="border-b border-slate-200 px-5 py-4 sm:px-6">
-        <h2 className="text-[1.15rem] font-bold tracking-[-0.03em] text-slate-950">
+    <section className="panel-strong mt-6 overflow-hidden rounded-[22px] border border-report-line/90">
+      <div className="border-b border-report-line px-5 py-4 sm:px-6">
+        <h2 className="text-[1.15rem] font-bold tracking-[-0.03em] text-report-ink-strong">
           Migration Safety Report
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-report-ink-muted">
           Operational risk, deployment strategy, and release readiness for the analyzed migration.
         </p>
       </div>
 
       <div className="flex min-h-[200px] flex-col items-center justify-center px-6 py-10 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-400">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-report-line bg-report-surface-muted text-report-ink-faint">
           <FileText className="h-4 w-4" />
         </div>
-        <p className="mt-5 text-sm font-semibold text-slate-900">
+        <p className="mt-5 text-sm font-semibold text-report-ink">
           No migration analysis available
         </p>
-        <p className="mt-2 max-w-md text-sm text-slate-500">
+        <p className="mt-2 max-w-md text-sm text-report-ink-muted">
           Run the pipeline to generate a release safety report.
         </p>
       </div>
@@ -105,12 +105,12 @@ export default function ResultsDashboard({ result }: ResultsDashboardProps) {
   const rollbackPossible = result.release_plan.rollback_strategy.rollback_possible;
 
   return (
-    <section className="panel-strong mt-6 overflow-hidden rounded-[22px] border border-slate-200/90">
-      <div className="border-b border-slate-200 px-5 py-4 sm:px-6">
-        <h2 className="text-[1.15rem] font-bold tracking-[-0.03em] text-slate-950">
+    <section className="panel-strong mt-6 overflow-hidden rounded-[22px] border border-report-line/90">
+      <div className="border-b border-report-line px-5 py-4 sm:px-6">
+        <h2 className="text-[1.15rem] font-bold tracking-[-0.03em] text-report-ink-strong">
           Migration Safety Report
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-report-ink-muted">
           Operational risk, deployment strategy, and release readiness for the analyzed migration.
         </p>
       </div>
@@ -126,18 +126,23 @@ export default function ResultsDashboard({ result }: ResultsDashboardProps) {
           riskTone={riskToneMap[result.behavior_analysis.production_risk]}
         />
 
-        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <div
+          aria-label="Report sections"
+          className="flex flex-wrap gap-2 border-b border-report-line pb-3"
+          role="group"
+        >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
 
             return (
               <button
                 key={tab.id}
+                aria-pressed={isActive}
                 className={[
                   "rounded-lg border px-3 py-2 text-sm font-medium transition",
                   isActive
-                    ? "border-blue-200 bg-blue-50 text-blue-700"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                    ? "border-report-active-border bg-report-active-bg text-report-active-text"
+                    : "border-report-line bg-report-surface text-report-ink-secondary hover:bg-report-surface-muted",
                 ].join(" ")}
                 onClick={() => setActiveTab(tab.id)}
                 type="button"

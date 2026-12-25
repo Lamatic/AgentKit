@@ -8,11 +8,11 @@ type StatusBadgeProps = {
 };
 
 const toneClassMap: Record<BadgeTone, string> = {
-  gray: "border-slate-200 bg-slate-50 text-slate-600",
-  green: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  amber: "border-amber-200 bg-amber-50 text-amber-700",
-  red: "border-rose-200 bg-rose-50 text-rose-700",
-  blue: "border-blue-200 bg-blue-50 text-blue-700",
+  gray: "border-status-neutral-border bg-status-neutral-bg text-status-neutral-text",
+  green: "border-status-success-border bg-status-success-bg text-status-success-text",
+  amber: "border-status-warning-border bg-status-warning-bg text-status-warning-text",
+  red: "border-status-danger-border bg-status-danger-bg text-status-danger-text",
+  blue: "border-status-info-border bg-status-info-bg text-status-info-text",
 };
 
 export default function StatusBadge({ children, tone }: StatusBadgeProps) {

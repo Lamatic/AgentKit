@@ -34,7 +34,7 @@ export default function RunPipelineButton({
         </button>
 
         {validationMessage ? (
-          <p className="text-sm text-rose-600">{validationMessage}</p>
+          <p className="text-sm text-rose-600" role="alert">{validationMessage}</p>
         ) : null}
       </div>
 

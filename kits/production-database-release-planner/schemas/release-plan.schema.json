@@ -43,7 +43,7 @@
       ]
     },
     "target_columns": {
-      "description": "A flat string array when there is exactly one operation, or one column-name array per operation when there are multiple. A flat array with more than one operation is ambiguous and is rejected by the application parser (apps/lib/lamatic.ts) before it reaches this schema.",
+      "description": "A flat string array when there is exactly one operation, or one column-name array per operation when there are multiple (same length and order as operations; use [] for an operation with no columns). A flat array with more than one operation is ambiguous and is rejected by the top-level allOf rule below.",
       "anyOf": [
         {
           "type": "array",
@@ -270,5 +270,23 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["operations"],
+        "properties": {
+          "operations": { "type": "array", "minItems": 2 }
+        }
+      },
+      "then": {
+        "properties": {
+          "target_columns": {
+            "type": "array",
+            "items": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    }
+  ]
 }

@@ -134,8 +134,7 @@ ALTER TABLE users ADD COLUMN email TEXT;
 ALTER TABLE users
 ADD COLUMN email TEXT,
 ADD COLUMN phone TEXT;
-→ ["email"]
-→ ["phone"]
+→ [["email"], ["phone"]]
 CREATE INDEX idx_users_email ON users(email);
 → ["email"]
 ALTER TABLE users ALTER COLUMN age TYPE BIGINT;
@@ -147,6 +146,11 @@ DROP INDEX idx_users_email;
 Never include columns from another statement.
 Never infer columns that are not explicitly represented.
 For multiple operations, preserve the operation order.
+Format rule:
+- Exactly one operation: target_columns is a flat array, e.g. ["email"].
+- Two or more operations: target_columns MUST be an array of arrays, one inner array per operation, with the same length and order as operations. Use [] for an operation that affects no columns.
+  Example: operations ["CREATE TABLE", "DROP TABLE"] → target_columns [["id", "action"], []]
+- Never return a flat array when there is more than one operation.
 ==================================================
 5. operation_details
 ==================================================
@@ -448,7 +452,7 @@ For multiple operations:
 {
   "operations": [...],
   "target_table": [...],
-  "target_columns": [...],
+  "target_columns": [[...], [...]],
   "operation_details": [
     {
       ...
