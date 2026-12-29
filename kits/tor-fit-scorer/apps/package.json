@@ -1,0 +1,34 @@
+{
+  "name": "tor-fit-scorer-kit",
+  "version": "1.0.0",
+  "private": true,
+  "author": "Abdirisaq Macalin",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lamatic/AgentKit"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lamatic": "^1.0.1",
+    "next": "^16.5.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "zod": "^3.25.76",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.9",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "postcss": "^8.5",
+    "tailwindcss": "^4.1.9",
+    "typescript": "^5"
+  }
+}
