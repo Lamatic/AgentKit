@@ -14,7 +14,7 @@ const FIELDS = [
 
 // "1,00,000" and 100000 both count. Anything that is not a plain number counts as not given.
 function toNumber(value) {
-  if (typeof value === "string") value = /^\s*\d[\d,\s]*(\.\d+)?\s*$/.test(value) ? Number(value.replace(/[,\s]/g, "")) : NaN;
+  if (typeof value === "string") value = /^\d[\d,\s]*(\.\d+)?$/.test(value.trim()) ? Number(value.replace(/[,\s]/g, "")) : NaN;
   return typeof value === "number" && isFinite(value) && value >= 0 ? value : null;
 }
 
