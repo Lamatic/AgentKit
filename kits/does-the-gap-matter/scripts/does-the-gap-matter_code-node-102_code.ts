@@ -32,7 +32,8 @@ const items = Array.isArray(loop) ? loop : [];
 const answers = plan.questions.map(function (q, i) { return readAnswer(items[i]); });
 
 const tried = plan.copies.map(function (values, c) {
-  const mine = answers.filter(function (a, i) { return plan.questions[i].copy === c; });
+  // With no gaps, the original file (copy -1) is the same question, so its answer counts too.
+  const mine = answers.filter(function (a, i) { return plan.questions[i].copy === c || gaps.length === 0; });
   const good = mine.filter(Boolean);
   const shown = {};
   gaps.forEach(function (g) { shown[g.name] = values[g.key]; });

@@ -12,17 +12,23 @@ const FIELDS = [
   { key: "missed_payments", label: "Missed payments, last 12 months", name: "missed payments in the last 12 months", low: 0, high: 4 }
 ];
 
-// "1,00,000" and 100000 both count. Blank, text or negative values count as not given.
+// "1,00,000" and 100000 both count. Anything that is not a plain number counts as not given.
 function toNumber(value) {
-  if (typeof value === "string") value = value.replace(/[,\s]/g, "") === "" ? NaN : Number(value.replace(/[,\s]/g, ""));
+  if (typeof value === "string") value = /^\s*\d[\d,\s]*(\.\d+)?\s*$/.test(value) ? Number(value.replace(/[,\s]/g, "")) : NaN;
   return typeof value === "number" && isFinite(value) && value >= 0 ? value : null;
 }
 
+// Notes and document names stay on one line, so they cannot add lines to the form.
+function oneLine(text) { return String(text).replace(/\s+/g, " ").trim(); }
+
 // Rounded up to 2 decimals, so a share just over 40% never shows as 40%.
 function paymentShare(v) {
-  const total = v.existing_payments + v.new_payment;
-  if (v.monthly_income === 0) return total > 0 ? "over 100%" : "0%";
-  return Math.ceil((total * 10000) / v.monthly_income) / 100 + "%";
+  // Whole paise, so decimals such as 1000.01 + 7000.03 add up exactly.
+  const paise = function (x) { return Math.round(x * 100); };
+  const total = paise(v.existing_payments) + paise(v.new_payment);
+  const income = paise(v.monthly_income);
+  if (income === 0) return total > 0 ? "over 100%" : "0%";
+  return Math.ceil((total * 10000) / income) / 100 + "%";
 }
 
 function writeForm(show, share, notes) {
@@ -35,7 +41,7 @@ const file = typeof raw === "string" ? JSON.parse(raw) : raw;
 if (!file || !Array.isArray(file.documents) || file.documents.length === 0) {
   throw new Error("loan_file must be JSON with a non-empty 'documents' list.");
 }
-const notes = typeof file.notes === "string" ? file.notes.trim() : "";
+const notes = typeof file.notes === "string" ? oneLine(file.notes) : "";
 
 const known = {};
 const stated = {};
@@ -44,7 +50,7 @@ FIELDS.forEach(function (f) {
   const found = [];
   file.documents.forEach(function (doc, i) {
     const value = doc ? toNumber(doc[f.key]) : null;
-    if (value !== null) found.push({ value: value, source: String(doc.name || "document " + (i + 1)) });
+    if (value !== null) found.push({ value: value, source: oneLine(doc.name || "document " + (i + 1)) });
   });
   stated[f.key] = found;
   const values = found.map(function (x) { return x.value; });

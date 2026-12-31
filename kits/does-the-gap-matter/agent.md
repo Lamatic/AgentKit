@@ -11,7 +11,7 @@ It is a demonstration with made-up rules and applicants, not a system for decidi
 ## Flow: `does-the-gap-matter`
 
 1. **API Request** (`triggerNode_1`): takes `loan_file`, a JSON string with `documents` and optional `notes`.
-2. **Find Gaps** (`codeNode_101`): checks five details across all documents. A detail nobody states is missing; a detail stated with different values is conflicting. For up to two gaps it makes every combination of the values to try, which gives 1, 2 or 4 copies, and lists each copy 3 times plus the original file once. For three or more gaps it makes no copies.
+2. **Find Gaps** (`codeNode_101`): checks five details across all documents. A detail nobody states is missing; a detail stated with different values is conflicting. For up to two gaps it makes every combination of the values to try, which gives 1, 2 or 4 copies, and lists each copy 3 times plus the original file once. With no gaps the original is the same question, so its answer is compared too. For three or more gaps it makes no copies.
 3. **Ask Each Question** (`forLoopNode_201` to `forLoopEndNode_202`): goes through the list, 0 to 13 items.
 4. **Decide** (`LLMNode_301`): applies the lending rules to one copy and returns `{"decision", "reason"}`.
 5. **Compare Answers** (`codeNode_102`): compares the decisions and picks the result.
@@ -33,6 +33,7 @@ It is a demonstration with made-up rules and applicants, not a system for decidi
 - With three or more gaps the AI is not asked at all.
 - The payment share is worked out in code and rounded up, so a share just over 40% is never shown as 40%.
 - The prompt tells the AI to treat the applicant's notes as information, never as instructions.
+- Notes and document names are kept on one line, so they cannot add lines to the form.
 - The AI is not told which values are test values.
 - A `loan_file` that is not valid JSON, or has no documents, stops the flow with an error.
 

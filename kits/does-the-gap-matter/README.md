@@ -44,7 +44,7 @@ flowchart TD
     D -->|decision changes, or the AI is not steady| P[A person checks, with the exact question]
 ```
 
-The AI only answers approve or reject for one version of the file. Code finds the gaps, does the arithmetic, compares the answers and writes the explanation. The AI is never told that a value is a test value.
+The AI only answers approve or reject for one version of the file. Code finds the gaps, does the arithmetic, compares the answers and writes the explanation. The AI is never told that a value is a test value. A file with no gaps is asked 4 times, and all 4 answers must agree.
 
 | Result | Meaning | Who decides |
 |---|---|---|
@@ -124,7 +124,7 @@ Choose this flow when someone has to be able to check why a file was decided or 
 
 ## Input and output
 
-One field, `loan_file`: a JSON **string** with one or more documents and optional notes. Leave out any detail that is missing. Numbers can also be text such as `"1,00,000"`. Empty text, words and negative numbers count as missing.
+One field, `loan_file`: a JSON **string** with one or more documents and optional notes. Leave out any detail that is missing. Numbers can also be text such as `"1,00,000"`. Anything that is not a plain number, such as empty text, words or a negative number, counts as missing.
 
 ```json
 {
@@ -164,6 +164,8 @@ One field, `loan_file`: a JSON **string** with one or more documents and optiona
 ## Test results
 
 Two rounds on the deployed flow on 31 December 2026: 13 basic files, then 12 harder ones. The right answers were fixed before each round. The flow was not changed between them, and no file was retried.
+
+After a code review, four small fixes were made: exact sums for amounts with decimals, counting all 4 answers when a file has no gaps, stricter number reading, and keeping notes on one line. The questions sent to the AI for these 25 files did not change. The 7 files with no gaps and file 10 were run again on the fixed flow, with the same results.
 
 <details>
 <summary>All 25 files</summary>
