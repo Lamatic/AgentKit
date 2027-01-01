@@ -19,22 +19,22 @@ interface Submission {
 }
 
 const MANAGED_SPONSORS: Array<{ name: string; domain: string; logo: string }> = [
-  { name: 'Google Cloud', domain: 'cloud.google.com', logo: 'https://logo.clearbit.com/cloud.google.com' },
-  { name: 'Vercel', domain: 'vercel.com', logo: 'https://logo.clearbit.com/vercel.com' },
-  { name: 'Supabase', domain: 'supabase.com', logo: 'https://logo.clearbit.com/supabase.com' },
-  { name: 'Neon', domain: 'neon.tech', logo: 'https://logo.clearbit.com/neon.tech' },
-  { name: 'Stitch', domain: 'stitch.com', logo: 'https://logo.clearbit.com/stitch.com' },
-  { name: 'MongoDB', domain: 'mongodb.com', logo: 'https://logo.clearbit.com/mongodb.com' },
-  { name: 'Resend', domain: 'resend.com', logo: 'https://logo.clearbit.com/resend.com' },
-  { name: 'Lamatic.ai', domain: 'lamatic.ai', logo: 'https://logo.clearbit.com/lamatic.ai' },
-  { name: 'OpenAI', domain: 'openai.com', logo: 'https://logo.clearbit.com/openai.com' },
-  { name: 'GitHub', domain: 'github.com', logo: 'https://logo.clearbit.com/github.com' },
-  { name: 'Anthropic', domain: 'anthropic.com', logo: 'https://logo.clearbit.com/anthropic.com' },
-  { name: 'Stripe', domain: 'stripe.com', logo: 'https://logo.clearbit.com/stripe.com' },
-  { name: 'Cloudflare', domain: 'cloudflare.com', logo: 'https://logo.clearbit.com/cloudflare.com' },
-  { name: 'PostHog', domain: 'posthog.com', logo: 'https://logo.clearbit.com/posthog.com' },
-  { name: 'Pinecone', domain: 'pinecone.io', logo: 'https://logo.clearbit.com/pinecone.io' },
-  { name: 'LangChain', domain: 'langchain.com', logo: 'https://logo.clearbit.com/langchain.com' }
+  { name: 'Google Cloud', domain: 'cloud.google.com', logo: 'https://img.loadlogo.com/cloud.google.com' },
+  { name: 'Vercel', domain: 'vercel.com', logo: 'https://img.loadlogo.com/vercel.com' },
+  { name: 'Supabase', domain: 'supabase.com', logo: 'https://img.loadlogo.com/supabase.com' },
+  { name: 'Neon', domain: 'neon.tech', logo: 'https://img.loadlogo.com/neon.tech' },
+  { name: 'Stitch', domain: 'stitch.com', logo: 'https://img.loadlogo.com/stitch.com' },
+  { name: 'MongoDB', domain: 'mongodb.com', logo: 'https://img.loadlogo.com/mongodb.com' },
+  { name: 'Resend', domain: 'resend.com', logo: 'https://img.loadlogo.com/resend.com' },
+  { name: 'Lamatic.ai', domain: 'lamatic.ai', logo: 'https://img.loadlogo.com/lamatic.ai' },
+  { name: 'OpenAI', domain: 'openai.com', logo: 'https://img.loadlogo.com/openai.com' },
+  { name: 'GitHub', domain: 'github.com', logo: 'https://img.loadlogo.com/github.com' },
+  { name: 'Anthropic', domain: 'anthropic.com', logo: 'https://img.loadlogo.com/anthropic.com' },
+  { name: 'Stripe', domain: 'stripe.com', logo: 'https://img.loadlogo.com/stripe.com' },
+  { name: 'Cloudflare', domain: 'cloudflare.com', logo: 'https://img.loadlogo.com/cloudflare.com' },
+  { name: 'PostHog', domain: 'posthog.com', logo: 'https://img.loadlogo.com/posthog.com' },
+  { name: 'Pinecone', domain: 'pinecone.io', logo: 'https://img.loadlogo.com/pinecone.io' },
+  { name: 'LangChain', domain: 'langchain.com', logo: 'https://img.loadlogo.com/langchain.com' }
 ];
 
 export default function AdminPage() {
